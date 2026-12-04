@@ -1,0 +1,299 @@
+Question 1 of 24
+Essential tools. The file /root/src.txt has several lines. Save every line containing "debug", in order, to /root/match.txt.
+SETUP: echo "debug one" > /root/src.txt
+echo "other two" >> /root/src.txt
+echo "debug three" >> /root/src.txt
+SOLUTION: grep debug /root/src.txt > /root/match.txt
+cat /root/match.txt
+CHECK: file /root/match.txt; contains /root/match.txt debug; notcontains /root/match.txt other
+EXPLANATION: grep prints matching lines in order; ">" overwrites the output file.
+HINT: grep PATTERN FILE prints matching lines; redirect with > to the new file.
+LEVEL: easy
+TIME: 5
+
+Question 2 of 24
+Essential tools. Create the archive /root/backup.tar.gz of the directory /var/www, compressed with gzip.
+SOLUTION: tar czf /root/backup.tar.gz /var/www
+tar tzf /root/backup.tar.gz
+CHECK: file /root/backup.tar.gz
+EXPLANATION: tar flags: c=create, z=gzip, j=bzip2, f=file.
+HINT: tar czf creates a gzip archive; name the file last argument first.
+LEVEL: easy
+TIME: 5
+
+Question 3 of 24
+Essential tools. Create the directory /srv/ops owned by group ops with mode 2770 (setgid).
+SETUP: groupadd ops
+SOLUTION: mkdir -p /srv/ops
+chown root:ops /srv/ops
+chmod 2770 /srv/ops
+ls -ld /srv/ops
+CHECK: dir /srv/ops; owner /srv/ops root:ops; perm /srv/ops 2770
+EXPLANATION: The leading 2 is the setgid bit: new files inherit the directory group.
+HINT: chmod 2770 sets rwxrws---; the leading 2 is setgid. Set the group owner with chown root:GROUP.
+LEVEL: easy
+TIME: 5
+
+Question 4 of 24
+Manage software. Configure access to the repository at http://dl.example.org/AppStream and install the tmux package from it.
+SOLUTION: dnf config-manager --add-repo http://dl.example.org/AppStream
+dnf install -y tmux
+dnf repolist
+CHECK: repo AppStream; pkg tmux
+EXPLANATION: config-manager --add-repo writes a .repo file (baseurl, enabled=1) under /etc/yum.repos.d.
+HINT: dnf config-manager --add-repo URL, then dnf install -y PKG.
+LEVEL: med
+TIME: 7
+
+Question 5 of 24
+Manage software. Install the vim-enhanced package (a repository is already configured in SETUP) and confirm it is installed.
+SETUP: dnf config-manager --add-repo http://dl.example.org/AppStream
+SOLUTION: dnf install -y vim-enhanced
+rpm -q vim-enhanced
+CHECK: pkg vim-enhanced
+EXPLANATION: dnf install pulls from any enabled repo; rpm -q verifies an installed package.
+HINT: dnf install -y PKG; verify with rpm -q PKG.
+LEVEL: med
+TIME: 7
+
+Question 6 of 24
+Shell scripts. Write /root/check2.sh that takes one argument ($1) and, using if/test, prints "<arg> exists" if it is a regular file, else "<arg> not found". Make it executable.
+SOLUTION: echo '#!/bin/bash' > /root/check2.sh
+echo 'if [ -f "$1" ]; then' >> /root/check2.sh
+echo '  echo "$1 exists"' >> /root/check2.sh
+echo 'else' >> /root/check2.sh
+echo '  echo "$1 not found"' >> /root/check2.sh
+echo 'fi' >> /root/check2.sh
+chmod +x /root/check2.sh
+CHECK: file /root/check2.sh; contains /root/check2.sh then; contains /root/check2.sh exists; contains /root/check2.sh not found
+EXPLANATION: [ -f "$1" ] tests for a regular file; quote "$1" for safety.
+HINT: Use if [ -f "$1" ]; then ... else ... fi, and chmod +x the file.
+LEVEL: med
+TIME: 9
+
+Question 7 of 24
+Shell scripts. Write /root/listargs.sh that loops over all command-line arguments with a for loop and prints "Arg: <value>" for each. Make it executable.
+SOLUTION: echo '#!/bin/bash' > /root/listargs.sh
+echo 'for a in "$@"; do' >> /root/listargs.sh
+echo '  echo "Arg: $a"' >> /root/listargs.sh
+echo 'done' >> /root/listargs.sh
+chmod +x /root/listargs.sh
+CHECK: file /root/listargs.sh; contains /root/listargs.sh for a in; contains /root/listargs.sh Arg:
+EXPLANATION: "$@" expands to all positional parameters.
+HINT: for a in "$@"; do echo "Arg: $a"; done.
+LEVEL: med
+TIME: 9
+
+Question 8 of 24
+Operate running systems. Set the system's default boot target to the graphical target.
+SOLUTION: systemctl set-default graphical.target
+systemctl get-default
+CHECK: target graphical
+EXPLANATION: set-default repoints default.target; multi-user is text, graphical adds a GUI.
+HINT: systemctl set-default TARGET.target.
+LEVEL: med
+TIME: 6
+
+Question 9 of 24
+Operate running systems. Start and enable the firewalld service so it also starts at boot, then confirm it is active.
+SOLUTION: systemctl enable --now firewalld
+systemctl status firewalld
+CHECK: enabled firewalld; active firewalld
+EXPLANATION: enable --now both enables at boot and starts now.
+HINT: systemctl enable --now SERVICE enables at boot and starts it immediately.
+LEVEL: med
+TIME: 6
+
+Question 10 of 24
+Configure local storage. Add a swap area of about 896 MiB on /dev/vdb, activated automatically at boot, without destroying existing data.
+SOLUTION: parted -s /dev/vdb mklabel gpt
+parted -s /dev/vdb mkpart primary 1MiB 897MiB
+mkswap /dev/vdb1
+echo "/dev/vdb1 none swap defaults 0 0" >> /etc/fstab
+swapon -a
+CHECK: swap 820
+EXPLANATION: mkswap formats the partition; the fstab swap line activates it at boot.
+HINT: parted a partition, mkswap it, add an fstab swap line, then swapon -a.
+LEVEL: hard
+TIME: 14
+
+Question 11 of 24
+Configure local storage. On /dev/vdb create a partition, a physical volume, the volume group vgdb, and a 500 MiB logical volume lvdb formatted xfs.
+SOLUTION: parted -s /dev/vdb mklabel gpt
+parted -s /dev/vdb mkpart primary 1MiB 1GiB
+pvcreate /dev/vdb1
+vgcreate vgdb /dev/vdb1
+lvcreate -L 500M -n lvdb vgdb
+mkfs.xfs /dev/vgdb/lvdb
+CHECK: pv /dev/vdb1; vg vgdb; lv vgdb lvdb; fs /dev/vgdb/lvdb xfs
+EXPLANATION: LVM stack: partition -> pvcreate -> vgcreate -> lvcreate.
+HINT: Build the stack in order: parted -> pvcreate -> vgcreate -> lvcreate -L 500M -n NAME VG -> mkfs.
+LEVEL: hard
+TIME: 13
+
+Question 12 of 24
+Configure local storage. The volume group vgdb already exists on /dev/vdb1. Non-destructively add a PV from /dev/vdc and extend vgdb onto it.
+SETUP: parted -s /dev/vdb mklabel gpt
+parted -s /dev/vdb mkpart primary 1MiB 1GiB
+pvcreate /dev/vdb1
+vgcreate vgdb /dev/vdb1
+SOLUTION: parted -s /dev/vdc mklabel gpt
+parted -s /dev/vdc mkpart primary 1MiB 2GiB
+pvcreate /dev/vdc1
+vgextend vgdb /dev/vdc1
+CHECK: pv /dev/vdc1; vg vgdb
+EXPLANATION: vgextend adds free PV space to an existing VG.
+HINT: Make a new partition + pvcreate on the second disk, then vgextend VG /dev/DEV1.
+LEVEL: hard
+TIME: 13
+
+Question 13 of 24
+Create and configure file systems. Create a 550 MiB logical volume lvmnt in VG vgmnt on /dev/vdb, format it ext4, and mount it at /mnt/extra persistently (by UUID or LABEL is fine).
+SOLUTION: parted -s /dev/vdb mklabel gpt
+parted -s /dev/vdb mkpart primary 1MiB 1GiB
+pvcreate /dev/vdb1
+vgcreate vgmnt /dev/vdb1
+lvcreate -L 550M -n lvmnt vgmnt
+mkfs.ext4 /dev/vgmnt/lvmnt
+mkdir -p /mnt/extra
+echo "/dev/vgmnt/lvmnt /mnt/extra ext4 defaults 0 0" >> /etc/fstab
+mount -a
+CHECK: fs /dev/vgmnt/lvmnt ext4; mounted /mnt/extra; fstab /mnt/extra
+EXPLANATION: The fstab entry + mount -a makes the mount persist; you may use UUID or LABEL.
+HINT: After mkfs, add an /etc/fstab line (device/UUID/LABEL, mountpoint, fstype, defaults) and run mount -a.
+LEVEL: hard
+TIME: 13
+
+Question 14 of 24
+Create and configure file systems. The xfs logical volume biglv (VG vgbig) is mounted at /mnt/grow and is 260 MiB. Extend the LV and its filesystem by 240 MiB without unmounting or losing data.
+SETUP: parted -s /dev/vdc mklabel gpt
+parted -s /dev/vdc mkpart primary 1MiB 2GiB
+pvcreate /dev/vdc1
+vgcreate vgbig /dev/vdc1
+lvcreate -L 260M -n biglv vgbig
+mkfs.xfs /dev/vgbig/biglv
+mkdir -p /mnt/grow
+mount /dev/vgbig/biglv /mnt/grow
+SOLUTION: lvextend -r -L +240M /dev/vgbig/biglv
+df -h /mnt/grow
+lvs
+CHECK: lvsize vgbig biglv 480 520; mounted /mnt/grow
+EXPLANATION: lvextend -r grows the LV and the filesystem together (else xfs_growfs/resize2fs after).
+HINT: lvextend -r -L +SIZE /dev/VG/LV grows the volume and the mounted xfs together.
+LEVEL: hard
+TIME: 13
+
+Question 15 of 24
+Deploy, configure, and maintain systems. Schedule a cron job for user marco that runs "logger "nightly"" on the schedule 5 0 1 * *.
+SETUP: useradd marco
+SOLUTION: crontab -e -u marco
+5 0 1 * * logger "nightly"
+crontab -l -u marco
+CHECK: cron marco "5 0 1 * *" logger
+EXPLANATION: cron fields: minute hour day-of-month month day-of-week.
+HINT: crontab -e -u USER, then a line "min hour dom mon dow COMMAND".
+LEVEL: med
+TIME: 8
+
+Question 16 of 24
+Deploy, configure, and maintain systems. As root, schedule a one-time at job that writes "done" into /tmp/at3.log at 05:45.
+SOLUTION: echo 'echo "done" > /tmp/at3.log' | at 05:45
+atq
+CHECK: atjob /tmp/at3.log
+EXPLANATION: at runs a command once; pipe the command into it or type it and press Ctrl-D.
+HINT: echo 'COMMAND' | at HH:MM schedules a one-time job; check with atq.
+LEVEL: med
+TIME: 8
+
+Question 17 of 24
+Deploy, configure, and maintain systems. Configure the system as a chrony time client of 10.0.0.10 and make chronyd running and enabled at boot.
+SETUP: echo "pool 2.pool.ntp.org iburst" > /etc/chrony.conf
+SOLUTION: echo "server 10.0.0.10 iburst" >> /etc/chrony.conf
+systemctl enable --now chronyd
+systemctl restart chronyd
+CHECK: contains /etc/chrony.conf 10.0.0.10; enabled chronyd; active chronyd
+EXPLANATION: chrony reads servers from /etc/chrony.conf; the service must be enabled to persist.
+HINT: Add a "server HOST iburst" line to /etc/chrony.conf and enable --now chronyd.
+LEVEL: med
+TIME: 8
+
+Question 18 of 24
+Manage basic networking. Set the hostname to db1.lab.example.com and give connection "System eth0" the static IPv4 10.10.0.60/24, gateway 10.10.0.1, DNS 10.10.0.53.
+SOLUTION: hostnamectl set-hostname db1.lab.example.com
+nmcli con mod "System eth0" ipv4.method manual ipv4.addresses 10.10.0.60/24 ipv4.gateway 10.10.0.1 ipv4.dns 10.10.0.53
+nmcli con up "System eth0"
+CHECK: hostname db1.lab.example.com; ip4addr 10.10.0.60/24; ip4gw 10.10.0.1; ip4dns 10.10.0.53; ip4method manual
+EXPLANATION: ipv4.method manual makes the address static; NetworkManager persists the profile.
+HINT: hostnamectl set-hostname NAME; nmcli con mod "System eth0" ipv4.method manual ipv4.addresses ... gateway ... dns ...; then con up.
+LEVEL: med
+TIME: 8
+
+Question 19 of 24
+Manage basic networking. Open TCP port 3000/tcp permanently in the default firewall zone and reload firewalld.
+SOLUTION: firewall-cmd --permanent --add-port=3000/tcp
+firewall-cmd --reload
+firewall-cmd --list-ports
+CHECK: fw 3000/tcp
+EXPLANATION: --permanent writes the rule; --reload applies it to the running firewall.
+HINT: firewall-cmd --permanent --add-port=PORT/tcp, then firewall-cmd --reload.
+LEVEL: med
+TIME: 8
+
+Question 20 of 24
+Manage users and groups. Create user diana with UID 4800, login shell /sbin/nologin, and password RHexam#10.
+SOLUTION: useradd -u 4800 -s /sbin/nologin diana
+echo 'RHexam#10' | passwd --stdin diana
+CHECK: uid diana 4800; shell diana /sbin/nologin; password diana
+EXPLANATION: -u sets UID, -s the shell; passwd --stdin sets the password non-interactively.
+HINT: useradd -u UID -s SHELL NAME, then echo PASS | passwd --stdin NAME.
+LEVEL: easy
+TIME: 6
+
+Question 21 of 24
+Manage users and groups. Create group release and add users nick and vera to it as a supplementary group.
+SETUP: useradd nick
+useradd vera
+SOLUTION: groupadd release
+usermod -aG release nick
+usermod -aG release vera
+CHECK: group release; ingroup nick release; ingroup vera release
+EXPLANATION: usermod -aG adds a supplementary group without dropping existing ones.
+HINT: groupadd NAME; usermod -aG NAME USER for each member (keep -a!).
+LEVEL: easy
+TIME: 6
+
+Question 22 of 24
+Manage users and groups. User clara already exists. Set the maximum password age so it must change every 30 days.
+SETUP: useradd clara
+echo redhat | passwd --stdin clara
+SOLUTION: chage -M 30 clara
+chage -l clara
+CHECK: maxdays clara 30
+EXPLANATION: chage -M sets the maximum password age in days.
+HINT: chage -M DAYS USER sets the maximum password age.
+LEVEL: easy
+TIME: 6
+
+Question 23 of 24
+Manage security. Put SELinux into enforcing mode and turn the boolean samba_enable_home_dirs on persistently.
+SETUP: setenforce 0
+SOLUTION: setenforce 1
+getenforce
+setsebool -P samba_enable_home_dirs on
+getsebool samba_enable_home_dirs
+CHECK: selinux enforcing; sebool samba_enable_home_dirs on
+EXPLANATION: setenforce changes the running mode; setsebool -P persists the boolean.
+HINT: setenforce 1 for enforcing; setsebool -P BOOLEAN on makes the boolean persistent.
+LEVEL: med
+TIME: 8
+
+Question 24 of 24
+Manage security. Grant group deployers full sudo rights via /etc/sudoers.d/deployers, mode 440.
+SETUP: groupadd deployers
+SOLUTION: echo "%deployers ALL=(ALL) ALL" > /etc/sudoers.d/deployers
+chmod 440 /etc/sudoers.d/deployers
+CHECK: contains /etc/sudoers.d/deployers %deployers; contains /etc/sudoers.d/deployers ALL; perm /etc/sudoers.d/deployers 440
+EXPLANATION: A drop-in in /etc/sudoers.d keeps changes modular; %group denotes a group rule.
+HINT: Write "%GROUP ALL=(ALL) ALL" into /etc/sudoers.d/GROUP and chmod 440 it.
+LEVEL: med
+TIME: 8
