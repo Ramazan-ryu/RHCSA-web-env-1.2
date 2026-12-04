@@ -12,7 +12,7 @@
    PICTURE: the live terminal itself, large, under the current task
    COLOUR/TYPE: white sheet, near-black console, one sharp red; Red Hat Display/Text/Mono
    LAYOUT: top bar with progress; question list left; task card + terminal right; stacks under 900px */
-:root{color-scheme:light dark;--bg:light-dark(#f3f3f1,#121314);--card:light-dark(#fff,#1c1d20);--ink:light-dark(#151515,#ececec);--mute:light-dark(#5f6166,#a2a5ab);--line:light-dark(#dddcd8,#2e3034);--red:light-dark(#c8102e,#ff5a5f);--redbg:light-dark(#fdecee,#3a1a1d);--ok:light-dark(#1c7c43,#4fd189);--okbg:light-dark(#e7f5ec,#15301f);--soft:light-dark(#f0efec,#26282c)}
+:root{color-scheme:light dark;--bg:light-dark(#f3f3f1,#121314);--card:light-dark(#fff,#1c1d20);--ink:light-dark(#151515,#ececec);--mute:light-dark(#5f6166,#a2a5ab);--line:light-dark(#dddcd8,#2e3034);--red:light-dark(#c8102e,#ff5a5f);--redbg:light-dark(#fdecee,#3a1a1d);--ok:light-dark(#1c7c43,#4fd189);--okbg:light-dark(#e7f5ec,#15301f);--soft:light-dark(#f0efec,#26282c);--teal:light-dark(#2a7d79,#5fd0c8);--tealbg:light-dark(#e3f2f0,#15302e)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
@@ -36,8 +36,9 @@ button,select,input,textarea{font:inherit;color:inherit}
 select{min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--card);padding:0 10px;font-size:16px}
 </style>
 <header class="top">
-  <div class="brand"><div class="mark">$_</div><div><h1 data-i18n="brandTitle">Linux-тренажёр</h1><small data-i18n="brandSub">вопросы + терминал в браузере</small></div></div>
-  <div class="prog"><div class="bar"><i class="o" id="barOk"></i><i class="b" id="barBad"></i></div><span id="progTxt"></span></div>
+  <div class="brand"><button class="mark" id="btnHome" title="Home" aria-label="Home">$_</button><div><h1 data-i18n="brandTitle">Linux-тренажёр</h1><small data-i18n="brandSub">вопросы + терминал в браузере</small></div></div>
+  <div class="sessbar" id="sessBar" hidden></div>
+  <div class="prog" id="progWrap"><div class="bar"><i class="o" id="barOk"></i><i class="b" id="barBad"></i></div><span id="progTxt"></span></div>
   <div class="acts">
     <select id="lang" aria-label="Language / Язык">
       <option value="ru">Русский</option><option value="en">English</option><option value="tr">Türkçe</option><option value="az">Azərbaycan</option><option value="de">Deutsch</option>
@@ -48,6 +49,70 @@ select{min-height:44px;border-radius:8px;border:1px solid var(--line);background
     <button class="btn primary" id="btnImport" data-i18n="importBtn">Загрузить вопросы</button>
   </div>
 </header>
+<style>
+.sessbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px}
+.sessbar .chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:99px;background:var(--soft);font-weight:600}
+.sessbar .chip.v9{background:var(--tealbg);color:var(--teal)}.sessbar .chip.v10{background:var(--redbg);color:var(--red)}
+.sessbar .timer{font:600 15px "Red Hat Mono",monospace;padding:4px 10px;border-radius:8px;background:var(--soft)}
+.sessbar .timer.low{background:var(--redbg);color:var(--red)}
+body[data-screen=home] #progWrap,body[data-screen=home] #mode,body[data-screen=home] #btnImport,body[data-screen=results] #progWrap,body[data-screen=results] #mode,body[data-screen=results] #btnImport{display:none}
+body[data-screen=attempt] #progWrap{display:flex}
+/* free study shows the mode selector + import; a variant attempt hides them */
+body[data-screen=attempt][data-kind=variant] #mode,body[data-screen=attempt][data-kind=variant] #btnImport{display:none}
+body:not([data-screen=attempt]) .side{display:none}
+/* ---- home ---- */
+.home{max-width:1100px;margin:0 auto;padding:clamp(18px,4vw,40px) max(3vw,16px) 60px}
+.home h2{font:700 clamp(22px,3vw,30px)/1.15 "Red Hat Display",sans-serif;margin:0 0 6px}
+.home .lead{color:var(--mute);margin:0 0 24px;max-width:70ch}
+.vgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin:0 0 26px}
+.vcard{text-align:left;border:1px solid var(--line);border-radius:16px;padding:22px;background:var(--card);cursor:pointer;display:flex;flex-direction:column;gap:8px;transition:transform .08s,border-color .12s}
+.vcard:hover{transform:translateY(-2px)}
+.vcard .vn{font:700 26px/1 "Red Hat Display",sans-serif;display:flex;align-items:center;gap:10px}
+.vcard .badge{font:600 13px "Red Hat Mono",monospace;padding:3px 9px;border-radius:99px}
+.vcard.v9{border-top:4px solid var(--teal)}.vcard.v9 .badge{background:var(--tealbg);color:var(--teal)}
+.vcard.v10{border-top:4px solid var(--red)}.vcard.v10 .badge{background:var(--redbg);color:var(--red)}
+.vcard p{margin:0;color:var(--mute);font-size:14px}
+.panel{border:1px solid var(--line);border-radius:16px;background:var(--card);padding:22px;margin:0 0 22px}
+.panel h3{font:700 19px "Red Hat Display",sans-serif;margin:0 0 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.vpick{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
+.vpick button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:600}
+.vpick button.sel{border-color:var(--ink);background:var(--soft)}
+.setrow{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:11px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.setrow:first-of-type{border-top:0}
+.setrow .lbl{font-weight:600}.setrow .sub{display:block;color:var(--mute);font-size:13px;font-weight:400}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{min-height:40px;padding:0 14px;border:0;background:var(--card);cursor:pointer;font-weight:600;color:var(--mute)}
+.seg button.on{background:var(--red);color:#fff}
+.switch{position:relative;width:48px;height:28px;flex:none}
+.switch input{opacity:0;width:0;height:0}
+.switch span{position:absolute;inset:0;background:var(--line);border-radius:99px;transition:.15s;cursor:pointer}
+.switch span::before{content:"";position:absolute;width:22px;height:22px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.15s}
+.switch input:checked+span{background:var(--ok)}.switch input:checked+span::before{transform:translateX(20px)}
+.switch input:focus-visible+span{outline:2px solid var(--red);outline-offset:2px}
+.timerset{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.timerset input[type=number]{width:84px;min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 10px;font-size:16px}
+.timerset .preset{min-height:34px;padding:0 10px;border-radius:7px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:13px}
+.startrow{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.note{font-size:13px;color:var(--mute);margin:10px 0 0}
+.resume{border:1px solid var(--ok);background:var(--okbg);border-radius:14px;padding:16px 18px;margin:0 0 22px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.hist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.hist li{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:14px}
+.hist .sc{font:700 15px "Red Hat Mono",monospace;margin-left:auto}
+/* ---- results ---- */
+.results{max-width:900px;margin:0 auto;padding:clamp(18px,4vw,40px) max(3vw,16px) 60px}
+.score{display:flex;align-items:center;gap:24px;flex-wrap:wrap;border:1px solid var(--line);border-radius:16px;background:var(--card);padding:24px;margin:0 0 10px}
+.ring{--p:0;width:120px;height:120px;border-radius:50%;flex:none;background:conic-gradient(var(--ok) calc(var(--p)*1%),var(--soft) 0);display:grid;place-items:center}
+.ring b{width:92px;height:92px;border-radius:50%;background:var(--card);display:grid;place-items:center;font:700 26px "Red Hat Display",sans-serif}
+.score .meta{display:flex;flex-direction:column;gap:4px}
+.score h2{margin:0;font:700 24px "Red Hat Display",sans-serif}
+.cats{display:grid;gap:8px;margin:18px 0}
+.catrow{display:grid;grid-template-columns:minmax(0,1fr) 140px 54px;gap:12px;align-items:center;font-size:14px}
+.catrow .cbar{height:10px;border-radius:5px;background:var(--soft);overflow:hidden}.catrow .cbar i{display:block;height:100%;background:var(--ok)}
+.catrow.weak .cbar i{background:var(--red)}
+.review{border:1px solid var(--line);border-radius:12px;background:var(--redbg);color:var(--ink);padding:14px 16px;margin:0 0 18px}
+.review b{color:var(--red)}
+</style>
+<section id="homeScreen" hidden></section>
 
 <style>
 .wrap{display:grid;grid-template-columns:290px minmax(0,1fr);gap:20px;max-width:1440px;margin:0 auto;padding:20px max(3vw,14px) 40px}
@@ -55,6 +120,7 @@ select{min-height:44px;border-radius:8px;border:1px solid var(--line);background
 .side summary{cursor:pointer;padding:12px 14px;font-weight:600;list-style:none;display:flex;justify-content:space-between}
 .side summary::-webkit-details-marker{display:none}
 .side input{width:calc(100% - 20px);margin:0 10px 8px;min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 10px;font-size:16px}
+.sfilters{display:flex;gap:6px;margin:0 10px 8px}.sfilters select{flex:1;min-height:38px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 8px;font-size:14px}
 #list{list-style:none;margin:0;padding:0 6px 8px;max-height:calc(100vh - 210px);overflow:auto}
 #list button{width:100%;display:grid;grid-template-columns:34px minmax(0,1fr) 10px;align-items:center;gap:6px;text-align:left;border:0;background:none;padding:7px 8px;border-radius:7px;cursor:pointer;font-size:14px}
 #list button:hover{background:var(--soft)}#list button.cur{background:var(--redbg)}
@@ -63,8 +129,8 @@ select{min-height:44px;border-radius:8px;border:1px solid var(--line);background
 .work{display:flex;flex-direction:column;gap:16px}
 @media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.side details{position:static}#list{max-height:40vh}}
 </style>
-<main class="wrap">
-  <aside class="side"><details id="listBox" open><summary><span data-i18n="questionsHdr">Вопросы</span> <span id="cnt"></span></summary><input id="search" type="search" data-i18n-ph="searchPh" placeholder="Поиск по тексту"><ol id="list"></ol></details></aside>
+<main class="wrap" id="attemptScreen">
+  <aside class="side"><details id="listBox" open><summary><span data-i18n="questionsHdr">Вопросы</span> <span id="cnt"></span></summary><input id="search" type="search" data-i18n-ph="searchPh" placeholder="Поиск по тексту"><div class="sfilters" id="studyFilters" hidden><select id="fCat" aria-label="Category"></select><select id="fLvl" aria-label="Difficulty"></select></div><ol id="list"></ol></details></aside>
   <section class="work">
 <style>
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:clamp(16px,2.4vw,26px)}
@@ -107,6 +173,7 @@ select{min-height:44px;border-radius:8px;border:1px solid var(--line);background
     </div>
   </section>
 </main>
+<section id="resultsScreen" hidden></section>
 
 <style>
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;padding:16px;z-index:20}
@@ -215,6 +282,22 @@ ru:{
   noAnswerN:n=>` Без указанного ответа: ${n}.`,
   parseFail:'Не удалось распознать ни одного вопроса — проверьте формат (раскройте «Формат вопросов»).',
   progReset:'Прогресс сброшен', unknownChk:'неизвестная проверка: ',
+  variantWord:'Вариант', examMode:'Экзамен', studyMode:'Обучение', finishBtn:'Завершить', toResults:'К результатам',
+  lvlEasy:'просто', lvlMed:'средне', lvlHard:'сложно', minShort:'мин',
+  hintBtn:'Подсказка', examHidden:'В режиме экзамена подсказки и решения скрыты до завершения.', examRecorded:'Ответ записан. Разбор — на экране результатов.', examNotYet:'Пока не всё выполнено.', jumpUnsolved:'К нерешённым',
+  resultsTitle:'Итоги попытки', timeUp:'время вышло', correctWord:'верно', wrongWord:'с ошибками', unsolvedWord:'не решено', timeUsed:'время', learnScoreNote:'Учебная оценка — не официальный результат экзамена Red Hat.',
+  reviewTopics:'Повторить темы', allStrong:'Отлично — все темы закрыты!', reviewBtn:'Разобрать ответы', retryBtn:'Пройти заново', backHome:'На главную',
+  resumeMsg:'Продолжить незавершённую попытку:', resumeBtn:'Продолжить',
+  v9desc:'Задания по целям RHCSA для тех, кто ещё на RHEL 9. Без Flatpak и других тем только из RHEL 10.', v10desc:'Актуальный экзамен (RHEL 10): те же цели плюс Flatpak и systemd-таймеры.',
+  setupTitle:'настройки попытки', randomVariant:'Случайный', setupTitleShort:'настройки', allCats:'Все темы', allLevels:'Любая сложность',
+  modeSet:'Режим', modeSetSub:'Обучение — с подсказками; экзамен — без них и с таймером.',
+  shuffleSet:'Перемешать задания', shuffleSetSub:'Случайный порядок внутри последовательности целей.',
+  helpSet:'Показывать подсказки и решения', helpSetSub:'Доступны в режиме обучения.',
+  timerSet:'Таймер', timerSetSub:'Обратный отсчёт; по истечении попытка завершается.',
+  durationSet:'Длительность', minutesWord:'мин', durationNote:'Настраиваемый учебный таймер. Red Hat не публикует длительность как цель; 180 мин — часто упоминаемая сторонними источниками, не официальная величина.',
+  startBtn:'Начать', backBtn:'Назад', historyTitle:'Недавние попытки', freeTitle:'Свободная практика', freeDesc:'Банк по умолчанию и импорт своих вопросов (пробник на 40, 111 заданий, по целям и др.) — без таймера и вариантов.', freeBtn:'Открыть',
+  homeTitle:'Тренажёр RHCSA — практика по вариантам', homeLead:'Выберите версию и вариант, решайте задания в эмуляторе терминала, а тренажёр проверит состояние системы. Терминал — симулятор, не виртуальная машина.',
+  confirmExit:'Выйти из незавершённой попытки? Прогресс попытки сохранится.', confirmFinish:'Завершить попытку и посмотреть результаты?', bankEmpty:'Не удалось загрузить вариант.',
   chk:{
     dir:a=>`каталог ${a} существует`, file:a=>`файл ${a} существует`, exists:a=>`${a} существует`,
     nofile:a=>`${a} не существует`, absent:a=>`${a} не существует`,
@@ -299,6 +382,22 @@ en:{
   noAnswerN:n=>` Without a given answer: ${n}.`,
   parseFail:'Could not recognize any questions — check the format (expand “Question format”).',
   progReset:'Progress reset', unknownChk:'unknown check: ',
+  variantWord:'Variant', examMode:'Exam', studyMode:'Study', finishBtn:'Finish', toResults:'To results',
+  lvlEasy:'easy', lvlMed:'medium', lvlHard:'hard', minShort:'min',
+  hintBtn:'Hint', examHidden:'In exam mode, hints and solutions stay hidden until you finish.', examRecorded:'Answer recorded. See the results screen for the breakdown.', examNotYet:'Not everything is done yet.', jumpUnsolved:'Next unsolved',
+  resultsTitle:'Attempt results', timeUp:'time up', correctWord:'correct', wrongWord:'with errors', unsolvedWord:'unsolved', timeUsed:'time', learnScoreNote:'A learning score — not an official Red Hat exam result.',
+  reviewTopics:'Topics to review', allStrong:'Great — every topic covered!', reviewBtn:'Review answers', retryBtn:'Retry variant', backHome:'Home',
+  resumeMsg:'Resume your unfinished attempt:', resumeBtn:'Resume',
+  v9desc:'RHCSA objective tasks for people still on RHEL 9. No Flatpak or other RHEL-10-only topics.', v10desc:'The current exam (RHEL 10): the same objectives plus Flatpak and systemd timers.',
+  setupTitle:'session settings', randomVariant:'Random', setupTitleShort:'settings', allCats:'All topics', allLevels:'Any difficulty',
+  modeSet:'Mode', modeSetSub:'Study shows hints; exam hides them and can run a timer.',
+  shuffleSet:'Shuffle tasks', shuffleSetSub:'Random order within the objective sequence.',
+  helpSet:'Show hints and solutions', helpSetSub:'Available in study mode.',
+  timerSet:'Timer', timerSetSub:'Counts down; the attempt finishes when it runs out.',
+  durationSet:'Duration', minutesWord:'min', durationNote:'An adjustable study timer. Red Hat does not publish the exam length as an objective; 180 min is widely reported by third parties, not an official figure.',
+  startBtn:'Start', backBtn:'Back', historyTitle:'Recent attempts', freeTitle:'Free study', freeDesc:'The default bank plus your own imports (40-task mock, 111-task bank, by-objective set and more) — no timer, no variants.', freeBtn:'Open',
+  homeTitle:'RHCSA trainer — exam practice by variant', homeLead:'Pick a version and a variant, solve the tasks in the terminal emulator, and the trainer checks the system state. The terminal is a simulator, not a virtual machine.',
+  confirmExit:'Leave the unfinished attempt? Its progress is saved.', confirmFinish:'Finish the attempt and see the results?', bankEmpty:'Could not load the variant.',
   chk:{
     dir:a=>`directory ${a} exists`, file:a=>`file ${a} exists`, exists:a=>`${a} exists`,
     nofile:a=>`${a} does not exist`, absent:a=>`${a} does not exist`,
@@ -1931,9 +2030,15 @@ function parse(txt){txt=String(txt||'').replace(/\r/g,'').replace(/^﻿/,'').tri
   flush();return out}
 
 /* ================= app state & UI ================= */
-let Q=LS.get('lt.qs2',null);if(!Array.isArray(Q)||!Q.length)Q=parse(SAMPLE);
-let P=LS.get('lt.prog',{});let mode='random',queue=[],pos=0,search='',curIdx=-1;
-const save=()=>{LS.set('lt.qs2',Q);LS.set('lt.prog',P)};
+let globalQ=LS.get('lt.qs2',null);if(!Array.isArray(globalQ)||!globalQ.length)globalQ=parse(SAMPLE);
+let globalProg=LS.get('lt.prog',{});
+let session=LS.get('lt.attempt',null);               // current variant attempt, or null (free study)
+let history=LS.get('lt.history',[]);                 // finished attempts (most recent first)
+let recent=LS.get('lt.recent',{});                   // last variant per version, to avoid on random
+let Q=globalQ,P=globalProg,mode='random',queue=[],pos=0,search='',curIdx=-1;
+let screen='home',timerId=null,homeVer=null,filterCat=-1,filterLevel='';
+const inVariant=()=>!!(session&&session.kind==='variant');
+const save=()=>{if(inVariant()){LS.set('lt.attempt',session)}else{LS.set('lt.qs2',globalQ);LS.set('lt.prog',globalProg)}};
 const card=$('#card'),list=$('#list'),tin=$('#tin');
 /* Map a question to its RHCSA objective category (0..9, canonical order) so
    the shuffled mode can still walk the objectives Essential-tools -> Security.
@@ -1957,9 +2062,18 @@ function objIndex(q){const line=((q&&q.text||'').split('\n')[0]||'').toLowerCase
   return OBJCATS.length}
 function buildQueue(keep){let idx=Q.map((_,i)=>i);const s=search.toLowerCase();
   if(s)idx=idx.filter(i=>Q[i].text.toLowerCase().includes(s));
-  if(mode==='new')idx=idx.filter(i=>!P[Q[i].id]);if(mode==='wrong')idx=idx.filter(i=>P[Q[i].id]&&P[Q[i].id].s==='bad');
-  if(mode==='random'){for(let i=idx.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[idx[i],idx[j]]=[idx[j],idx[i]]}
-    idx.sort((a,b)=>objIndex(Q[a])-objIndex(Q[b]))}
+  if(inVariant()){
+    /* variant attempt: Q is already in the session order. No reshuffle, no new/wrong.
+       Study mode may filter by objective / difficulty. */
+    if(!session.examMode){
+      if(filterCat>=0)idx=idx.filter(i=>objIndex(Q[i])===filterCat);
+      if(filterLevel)idx=idx.filter(i=>Q[i].level===filterLevel);
+    }
+  }else{
+    if(mode==='new')idx=idx.filter(i=>!P[Q[i].id]);if(mode==='wrong')idx=idx.filter(i=>P[Q[i].id]&&P[Q[i].id].s==='bad');
+    if(mode==='random'){for(let i=idx.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[idx[i],idx[j]]=[idx[j],idx[i]]}
+      idx.sort((a,b)=>objIndex(Q[a])-objIndex(Q[b]))}
+  }
   queue=idx;pos=keep&&queue.includes(curIdx)?queue.indexOf(curIdx):0}
 function renderTop(){let ok=0,bad=0;for(const q of Q){const p=P[q.id];if(p&&p.s==='ok')ok++;else if(p&&p.s==='bad')bad++}const N=Q.length||1;
   $('#barOk').style.width=ok/N*100+'%';$('#barBad').style.width=bad/N*100+'%';
@@ -1967,7 +2081,7 @@ function renderTop(){let ok=0,bad=0;for(const q of Q){const p=P[q.id];if(p&&p.s=
 function renderList(){list.innerHTML=queue.map((i,k)=>{const q=Q[i],p=P[q.id];const first=q.text.split('\n')[0]||t('noText');
   return `<li><button data-k="${k}" class="${p?p.s:''}${k===pos?' cur':''}"><b>${i+1}</b><span>${esc(first)}</span><i></i></button></li>`}).join('');
   const c=list.querySelector('.cur');if(c){const t=c.offsetTop;if(t<list.scrollTop||t>list.scrollTop+list.clientHeight-44)list.scrollTop=t-80}}
-function setStatus(q,s){P[q.id]={s,n:((P[q.id]||{}).n||0)+1};save();renderTop();renderList()}
+function setStatus(q,s){P[q.id]={s,n:((P[q.id]||{}).n||0)+1};save();renderTop();renderList();renderSessionBar()}
 function statusTag(q){const p=P[q.id];return p?(p.s==='ok'?`<span class="tag ok">${t('tagOk')}</span>`:`<span class="tag bad">${t('tagBad')}</span>`):`<span class="tag">${t('tagNew')}</span>`}
 function newEnv(q,silentMsg){resetEnv();if(q&&q.setup){sink='';for(const l of q.setup.split('\n'))if(l.trim())runLine(l);sink=null}
   linesEl.textContent='';lastCode=0;
@@ -1975,18 +2089,28 @@ function newEnv(q,silentMsg){resetEnv();if(q&&q.setup){sink='';for(const l of q.
   updPrompt()}
 function open(k){if(!queue.length){curIdx=-1;renderCard();return}pos=Math.max(0,Math.min(k,queue.length-1));const prev=curIdx;curIdx=queue[pos];
   if(prev!==curIdx&&(Q[curIdx].opts.length===0||prev===-1))newEnv(Q[curIdx]);renderCard();renderList()}
+/* During an unfinished timed/exam attempt, hints and model solutions stay hidden. */
+const helpAllowed=()=>!inVariant()||!session.examMode||session.finished;
+const OBJNAMES=['Essential tools','Manage software','Shell scripts','Operate running systems','Configure local storage','Create and configure file systems','Deploy, configure & maintain','Manage basic networking','Manage users & groups','Manage security',''];
+function catName(q){const first=(q.text.split('\n')[0]||'');const m=/^([A-Za-z][^.]{2,44})\.\s/.exec(first);if(m)return m[1];return OBJNAMES[objIndex(q)]||''}
+function levelLabel(l){return l==='easy'?t('lvlEasy'):l==='hard'?t('lvlHard'):l==='med'?t('lvlMed'):''}
+function metaChips(q){const c=[];const cn=catName(q);if(cn)c.push(`<span class="tag cat">${esc(cn)}</span>`);
+  if(q.level)c.push(`<span class="tag lv ${q.level}">${levelLabel(q.level)}</span>`);
+  if(q.time)c.push(`<span class="tag">~${q.time} ${t('minShort')}</span>`);return c.join('')}
 function renderCard(){
-  if(curIdx<0||!Q[curIdx]){card.innerHTML=`<div class="empty"><p>${Q.length?t('noneInMode'):t('noneYet')}</p><button class="btn primary" data-a="import">${t('importBtn')}</button></div>`;return}
-  const q=Q[curIdx],mc=q.opts.length>0,multi=q.correct.length>1;
+  if(curIdx<0||!Q[curIdx]){card.innerHTML=`<div class="empty"><p>${Q.length?t('noneInMode'):t('noneYet')}</p>${inVariant()?'':`<button class="btn primary" data-a="import">${t('importBtn')}</button>`}</div>`;return}
+  const q=Q[curIdx],mc=q.opts.length>0,multi=q.correct.length>1,help=helpAllowed();
+  const hintBtn=(help&&q.hint)?`<button class="btn" data-a="hint">${t('hintBtn')}</button>`:'';
   let body;
   if(mc)body=`<div class="opts">${q.opts.map((o,k)=>`<button class="opt" data-o="${k}"><b>${'ABCDEFGH'[k]}</b><span>${esc(o)}</span></button>`).join('')}</div>
-    <div class="cacts">${multi?`<button class="btn primary" data-a="mcgo">${t('answerN',q.correct.length)}</button>`:''}${!q.correct.length?`<button class="btn" data-a="sol">${t('showAnswer')}</button>`:''}</div>`;
+    <div class="cacts">${multi?`<button class="btn primary" data-a="mcgo">${t('answerN',q.correct.length)}</button>`:''}${(!q.correct.length&&help)?`<button class="btn" data-a="sol">${t('showAnswer')}</button>`:''}${hintBtn}</div>`;
   else body=`<p class="hint">${t('doTask')} ${q.checks.length?t('thenCheck'):t('noAutoCheck')}</p>
-    <div class="cacts">${q.checks.length?`<button class="btn primary" data-a="check">${t('check')}</button>`:''}<button class="btn" data-a="sol">${t('showSolution')}</button>
-    ${q.checks.length?'':`<button class="btn" data-a="self-ok">${t('selfOk')}</button><button class="btn" data-a="self-bad">${t('selfBad')}</button>`}<button class="btn ghost" data-a="reset">${t('restart')}</button></div>`;
-  card.innerHTML=`<div class="chead"><span class="num">${t('questionWord')} ${curIdx+1} <small>${t('ofWord')} ${Q.length}</small></span><span class="tag">${mc?(multi?t('typeMulti'):t('typeSingle')):t('typeTerm')}</span>${statusTag(q)}</div>
+    <div class="cacts">${q.checks.length?`<button class="btn primary" data-a="check">${t('check')}</button>`:''}${help?`<button class="btn" data-a="sol">${t('showSolution')}</button>`:''}${hintBtn}
+    ${(!q.checks.length&&help)?`<button class="btn" data-a="self-ok">${t('selfOk')}</button><button class="btn" data-a="self-bad">${t('selfBad')}</button>`:''}<button class="btn ghost" data-a="reset">${t('restart')}</button></div>
+    ${help?'':`<p class="hint" style="color:var(--mute)">${t('examHidden')}</p>`}`;
+  card.innerHTML=`<div class="chead"><span class="num">${t('questionWord')} ${curIdx+1} <small>${t('ofWord')} ${Q.length}</small></span><span class="tag">${mc?(multi?t('typeMulti'):t('typeSingle')):t('typeTerm')}</span>${metaChips(q)}${statusTag(q)}</div>
     <div class="qtext">${esc(q.text)}</div>${body}<div class="res" id="res"></div>
-    <div class="nav"><button class="btn" data-a="prev" ${pos<=0?'disabled':''}>← ${t('back')}</button><span style="align-self:center;color:var(--mute);font-size:14px">${pos+1} / ${queue.length}</span><button class="btn primary" data-a="next" ${pos>=queue.length-1?'disabled':''}>${t('next')} →</button></div>`}
+    <div class="nav"><button class="btn" data-a="prev" ${pos<=0?'disabled':''}>← ${t('back')}</button><span style="align-self:center;color:var(--mute);font-size:14px">${pos+1} / ${queue.length}</span>${inVariant()?`<button class="btn" data-a="unsolved">${t('jumpUnsolved')}</button>`:''}<button class="btn primary" data-a="next" ${pos>=queue.length-1?'disabled':''}>${t('next')} →</button></div>`}
 function showRes(html){$('#res').innerHTML=html}
 function solHtml(q){const parts=[];if(q.opts.length&&q.correct.length)parts.push(`<p class="verdict">${t('correctAnswer')}: ${q.correct.map(i=>'ABCDEFGH'[i]).join(', ')}</p>`);
   if(q.ans&&!(q.opts.length&&/^[A-H](\W*[A-H])*\W*$/i.test(q.ans.trim())))parts.push(`<pre class="sol">${esc(q.ans)}</pre>`);
@@ -1997,7 +2121,7 @@ function answerMC(sel){const q=Q[curIdx];const right=q.correct;
   if(!right.length){showRes(`<p class="hint">${t('noAnswerGiven')}</p>${solHtml(q)}<div class="cacts" style="margin-top:10px"><button class="btn" data-a="self-ok">${t('iWasRight')}</button><button class="btn" data-a="self-bad">${t('selfBad')}</button></div>`);return}
   const ok=sel.length===right.length&&sel.every(k=>right.includes(k));setStatus(q,ok?'ok':'bad');
   card.querySelector('[data-a=mcgo]')?.remove();
-  showRes(`<p class="verdict ${ok?'ok':'bad'}">${ok?t('right'):t('wrong')}</p>${solHtml(q)}`)}
+  showRes(`<p class="verdict ${ok?'ok':'bad'}">${ok?t('right'):t('wrong')}</p>${helpAllowed()?solHtml(q):`<p class="hint">${t('examRecorded')}</p>`}`)}
 card.addEventListener('click',e=>{const o=e.target.closest('.opt');const q=Q[curIdx];
   if(o&&!o.disabled){const k=+o.dataset.o;if(q.correct.length>1)o.classList.toggle('sel');else answerMC([k]);return}
   const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
@@ -2006,10 +2130,13 @@ card.addEventListener('click',e=>{const o=e.target.closest('.opt');const q=Q[cur
   else if(a==='mcgo'){const sel=[...card.querySelectorAll('.opt.sel')].map(z=>+z.dataset.o);if(!sel.length)return;answerMC(sel)}
   else if(a==='sol')showRes(solHtml(q)+(q.checks.length||q.opts.length?'':`<p class="hint" style="margin-top:10px">${t('markAbove')}</p>`));
   else if(a==='self-ok'||a==='self-bad'){setStatus(q,a==='self-ok'?'ok':'bad');renderCard();showRes(`<p class="verdict ${a==='self-ok'?'ok':'bad'}">${a==='self-ok'?t('markedOk'):t('markedBad')}</p>`)}
+  else if(a==='hint'){showRes(`<p class="hint" style="font-size:15px">💡 ${esc(q.hint)}</p>`)}
+  else if(a==='unsolved'){jumpUnsolved()}
   else if(a==='reset'){newEnv(q);showRes('')}
   else if(a==='check'){const r=runChecks(q.checks);const ok=r.every(z=>z.ok);setStatus(q,ok?'ok':'bad');
     card.querySelector('.chead .tag:last-child').outerHTML=statusTag(q);
-    showRes(`<p class="verdict ${ok?'ok':'bad'}">${ok?t('allPass'):t('notYet')}</p><ul>${r.map(z=>`<li class="${z.ok?'y':'n'}"><div>${esc(z.label)}${z.why?`<div class="whyline">${esc(z.why)}</div>`:''}</div></li>`).join('')}</ul>`)}});
+    if(helpAllowed())showRes(`<p class="verdict ${ok?'ok':'bad'}">${ok?t('allPass'):t('notYet')}</p><ul>${r.map(z=>`<li class="${z.ok?'y':'n'}"><div>${esc(z.label)}${z.why?`<div class="whyline">${esc(z.why)}</div>`:''}</div></li>`).join('')}</ul>`);
+    else showRes(`<p class="verdict ${ok?'ok':'bad'}">${ok?t('allPass'):t('examNotYet')}</p>`)}});
 list.addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(b){open(+b.dataset.k);if(innerWidth<900)$('#listBox').open=false}});
 $('#mode').addEventListener('change',e=>{mode=e.target.value;buildQueue(false);renderTop();open(0)});
 $('#search').addEventListener('input',e=>{search=e.target.value.trim();buildQueue(true);renderTop();renderList()});
@@ -2101,12 +2228,13 @@ function updParse(){const r=parse(impText.value);const mc=r.filter(q=>q.opts.len
 impText.addEventListener('input',updParse);
 $('#file').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{impText.value=r.result;updParse()};r.readAsText(f)});
 function applyQs(list,add){if(!list.length){$('#parseInfo').textContent=t('parseFail');return}
-  if(add){const have=new Set(Q.map(q=>q.id));Q=Q.concat(list.filter(q=>!have.has(q.id)))}else Q=list;
-  save();imp.hidden=true;impText.value='';curIdx=-1;mode='random';$('#mode').value='random';buildQueue(false);renderTop();open(0)}
+  session=null;LS.set('lt.attempt',null);P=globalProg;
+  if(add){const have=new Set(globalQ.map(q=>q.id));globalQ=globalQ.concat(list.filter(q=>!have.has(q.id)))}else globalQ=list;
+  Q=globalQ;save();imp.hidden=true;impText.value='';curIdx=-1;mode='random';$('#mode').value='random';setScreen('attempt');buildQueue(false);renderTop();open(0)}
 $('#impReplace').onclick=()=>applyQs(parse(impText.value),false);
 $('#impAdd').onclick=()=>applyQs(parse(impText.value),true);
 $('#impSample').onclick=()=>applyQs(parse(SAMPLE),false);
-$('#impProg').onclick=()=>{P={};save();buildQueue(true);renderTop();renderList();renderCard();$('#impProg').textContent=t('progReset')};
+$('#impProg').onclick=()=>{globalProg={};if(!inVariant())P=globalProg;save();buildQueue(true);renderTop();renderList();renderCard();$('#impProg').textContent=t('progReset')};
 $('#impClose').onclick=()=>{imp.hidden=true};
 $('#btnImport').onclick=openImport;
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!imp.hidden)imp.hidden=true});
@@ -2118,15 +2246,126 @@ function applyStatic(){
   document.querySelectorAll('[data-i18n]').forEach(el=>el.textContent=t(el.dataset.i18n));
   document.querySelectorAll('[data-i18n-ph]').forEach(el=>el.setAttribute('placeholder',t(el.dataset.i18nPh)));
   document.querySelectorAll('[data-i18n-al]').forEach(el=>el.setAttribute('aria-label',t(el.dataset.i18nAl)));}
-function setLang(l){if(!STR[l])return;lang=l;LS.set('lt.lang',l);langSel.value=l;applyStatic();renderTop();renderList();renderCard();if(!imp.hidden)updParse();}
+function setLang(l){if(!STR[l])return;lang=l;LS.set('lt.lang',l);langSel.value=l;applyStatic();renderTop();renderList();renderCard();renderSessionBar();if(screen==='home')renderHome();if(screen==='results')renderResults();if(!imp.hidden)updParse();}
 langSel.value=lang;langSel.addEventListener('change',e=>setLang(e.target.value));
 applyStatic();
 
+/* ================= exam sessions ================= */
+const VARS=['A','B','C','D','E'];
+let homeCfg={variant:'random',examMode:false,shuffle:true,showHelp:true,timed:true,durationMin:150};
+function setScreen(s){screen=s;
+  $('#homeScreen').hidden=s!=='home';$('#attemptScreen').hidden=s!=='attempt';$('#resultsScreen').hidden=s!=='results';
+  document.body.dataset.screen=s;document.body.dataset.kind=inVariant()?'variant':'free';
+  $('#btnHome').style.visibility=s==='home'?'hidden':'visible';
+  $('#sessBar').hidden=!(s==='attempt'&&inVariant());syncStudyFilters();}
+function syncStudyFilters(){const box=$('#studyFilters');const show=screen==='attempt'&&inVariant()&&!session.examMode;box.hidden=!show;if(!show)return;
+  const cats=[...new Set(Q.map(objIndex))].filter(i=>i<OBJNAMES.length).sort((a,b)=>a-b);
+  $('#fCat').innerHTML=`<option value="-1">${t('allCats')}</option>`+cats.map(i=>`<option value="${i}">${esc(OBJNAMES[i])}</option>`).join('');
+  $('#fCat').value=String(filterCat);
+  $('#fLvl').innerHTML=[['',t('allLevels')],['easy',t('lvlEasy')],['med',t('lvlMed')],['hard',t('lvlHard')]].map(([v,l])=>`<option value="${v}">${esc(l)}</option>`).join('');
+  $('#fLvl').value=filterLevel;}
+function fmtClock(ms){ms=Math.max(0,ms);const tot=Math.round(ms/1000),m=Math.floor(tot/60),s=tot%60;return (m<10?'0':'')+m+':'+(s<10?'0':'')+s}
+function renderTimer(ms){const el=$('#sessTimer');if(!el)return;el.textContent=fmtClock(ms);el.classList.toggle('low',ms<=60000)}
+function startTimer(){clearInterval(timerId);if(!inVariant()||!session.timed||session.finished)return;
+  const tick=()=>{const left=session.endsAt-Date.now();if(left<=0){clearInterval(timerId);finishSession(true)}else renderTimer(left)};tick();timerId=setInterval(tick,1000)}
+function renderSessionBar(){if(!inVariant()){$('#sessBar').hidden=true;return}
+  const vcl=session.version==='9'?'v9':'v10',done=Q.filter(q=>P[q.id]).length;
+  $('#sessBar').innerHTML=`<span class="chip ${vcl}">RHCSA ${session.version} · ${t('variantWord')} ${session.variant}</span>
+    <span class="chip">${session.examMode?t('examMode'):t('studyMode')}</span>
+    <span class="chip">${done}/${Q.length}</span>
+    ${session.timed&&!session.finished?`<span class="timer" id="sessTimer">--:--</span>`:''}
+    ${session.finished?`<button class="btn" data-sa="results">${t('toResults')}</button>`:`<button class="btn" data-sa="finish">${t('finishBtn')}</button>`}`;}
+function jumpUnsolved(){if(!queue.length)return;for(let d=1;d<=queue.length;d++){const k=(pos+d)%queue.length;if(!P[Q[queue[k]].id]){open(k);return}}open(pos)}
+function pickRandomVariant(ver){const avoid=recent[ver];let pool=VARS.filter(x=>BANKS[ver][x]&&x!==avoid);if(!pool.length)pool=VARS.filter(x=>BANKS[ver][x]);return pool[Math.floor(Math.random()*pool.length)]}
+function orderFor(qs,shuffle){let ids=qs.map(q=>q.id);if(shuffle){for(let i=ids.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[ids[i],ids[j]]=[ids[j],ids[i]]}const ix=new Map(qs.map(q=>[q.id,objIndex(q)]));ids.sort((a,b)=>ix.get(a)-ix.get(b))}return ids}
+function startSession(o){const ver=o.version;if(!BANKS[ver]){return}let vr=o.variant==='random'?pickRandomVariant(ver):o.variant;
+  const qs=parse(BANKS[ver][vr]||'');if(!qs.length){alert(t('bankEmpty'));return}
+  const dur=o.durationMin||150;
+  session={kind:'variant',version:ver,variant:vr,examMode:!!o.examMode,shuffle:!!o.shuffle,showHelp:o.examMode?false:!!o.showHelp,
+    timed:!!(o.examMode&&o.timed),durationMin:dur,order:orderFor(qs,o.shuffle),startedAt:Date.now(),
+    endsAt:(o.examMode&&o.timed)?Date.now()+dur*60000:null,finished:false,results:{}};
+  recent[ver]=vr;LS.set('lt.recent',recent);LS.set('lt.attempt',session);loadSession()}
+function loadSession(){const qs=parse(BANKS[session.version][session.variant]||'');const byId=new Map(qs.map(q=>[q.id,q]));
+  Q=(session.order||[]).map(id=>byId.get(id)).filter(Boolean);if(!Q.length)Q=qs;
+  P=session.results=session.results||{};mode='order';search='';filterCat=-1;filterLevel='';curIdx=-1;
+  setScreen('attempt');buildQueue(false);renderTop();renderSessionBar();
+  if(innerWidth<900)$('#listBox').open=false;open(0);startTimer()}
+function finishSession(timeUp){if(!inVariant())return;clearInterval(timerId);
+  session.finished=true;session.endedAt=Date.now();session.timeUp=!!timeUp;
+  const correct=Q.filter(q=>P[q.id]&&P[q.id].s==='ok').length;
+  history.unshift({version:session.version,variant:session.variant,examMode:session.examMode,correct,total:Q.length,date:Date.now(),timeUsed:session.endedAt-session.startedAt,timeUp:!!timeUp});
+  history=history.slice(0,12);LS.set('lt.history',history);LS.set('lt.attempt',session);
+  renderResults();setScreen('results');renderSessionBar()}
+function renderResults(){const correct=Q.filter(q=>P[q.id]&&P[q.id].s==='ok').length,wrong=Q.filter(q=>P[q.id]&&P[q.id].s==='bad').length,unsolved=Q.length-correct-wrong,pct=Q.length?Math.round(correct/Q.length*100):0;
+  const cats={};for(const q of Q){const c=catName(q)||OBJNAMES[objIndex(q)]||'—';(cats[c]=cats[c]||{ok:0,tot:0}).tot++;if(P[q.id]&&P[q.id].s==='ok')cats[c].ok++}
+  const catRows=Object.entries(cats).map(([c,o])=>{const p=Math.round(o.ok/o.tot*100),weak=o.ok<o.tot;return `<div class="catrow ${weak?'weak':''}"><span>${esc(c)}</span><span class="cbar"><i style="width:${p}%"></i></span><span>${o.ok}/${o.tot}</span></div>`}).join('');
+  const weak=Object.entries(cats).filter(([c,o])=>o.ok<o.tot).map(([c])=>c);
+  $('#resultsScreen').innerHTML=`<h2>${t('resultsTitle')}</h2>
+    <p class="lead">RHCSA ${session.version} · ${t('variantWord')} ${session.variant} · ${session.examMode?t('examMode'):t('studyMode')}${session.timeUp?` · ${t('timeUp')}`:''}</p>
+    <div class="score"><div class="ring" style="--p:${pct}"><b>${pct}%</b></div>
+      <div class="meta"><h2>${correct}/${Q.length} ${t('correctWord')}</h2>
+      <span class="sub">${t('wrongWord')}: ${wrong} · ${t('unsolvedWord')}: ${unsolved}${session.timed?` · ${t('timeUsed')}: ${fmtClock(session.endedAt-session.startedAt)}`:''}</span>
+      <span class="note">${t('learnScoreNote')}</span></div></div>
+    <div class="cats">${catRows}</div>
+    ${weak.length?`<div class="review"><b>${t('reviewTopics')}:</b> ${weak.map(esc).join(' · ')}</div>`:`<div class="review" style="background:var(--okbg)"><b>${t('allStrong')}</b></div>`}
+    <div class="startrow"><button class="btn primary" data-ra="review">${t('reviewBtn')}</button><button class="btn" data-ra="retry">${t('retryBtn')}</button><button class="btn" data-ra="home">${t('backHome')}</button></div>`}
+function renderHome(){
+  const resume=(session&&!session.finished)?`<div class="resume"><span>${t('resumeMsg')} <b>RHCSA ${session.version} · ${t('variantWord')} ${session.variant}</b></span><button class="btn primary" data-ha="resume">${t('resumeBtn')}</button></div>`:'';
+  const cards=`<div class="vgrid">
+    <button class="vcard v9${homeVer==='9'?' sel':''}" data-ver="9"><span class="vn">RHCSA 9 <span class="badge">RHEL 9</span></span><p>${t('v9desc')}</p></button>
+    <button class="vcard v10${homeVer==='10'?' sel':''}" data-ver="10"><span class="vn">RHCSA 10 <span class="badge">RHEL 10</span></span><p>${t('v10desc')}</p></button></div>`;
+  let panel='';
+  if(homeVer){const c=homeCfg;
+    const vp=VARS.map(x=>`<button data-vp="${x}" class="${c.variant===x?'sel':''}">${t('variantWord')} ${x}</button>`).join('')+`<button data-vp="random" class="${c.variant==='random'?'sel':''}">${t('randomVariant')}</button>`;
+    panel=`<div class="panel"><h3>RHCSA ${homeVer} — ${t('setupTitle')}</h3>
+      <div class="vpick">${vp}</div>
+      <div class="setrow"><span class="lbl">${t('modeSet')}<span class="sub">${t('modeSetSub')}</span></span>
+        <span class="seg"><button data-seg="study" class="${!c.examMode?'on':''}">${t('studyMode')}</button><button data-seg="exam" class="${c.examMode?'on':''}">${t('examMode')}</button></span></div>
+      <div class="setrow"><span class="lbl">${t('shuffleSet')}<span class="sub">${t('shuffleSetSub')}</span></span>
+        <label class="switch"><input type="checkbox" data-sw="shuffle" ${c.shuffle?'checked':''}><span></span></label></div>
+      ${c.examMode?'':`<div class="setrow"><span class="lbl">${t('helpSet')}<span class="sub">${t('helpSetSub')}</span></span>
+        <label class="switch"><input type="checkbox" data-sw="showHelp" ${c.showHelp?'checked':''}><span></span></label></div>`}
+      ${c.examMode?`<div class="setrow"><span class="lbl">${t('timerSet')}<span class="sub">${t('timerSetSub')}</span></span>
+        <label class="switch"><input type="checkbox" data-sw="timed" ${c.timed?'checked':''}><span></span></label></div>
+        ${c.timed?`<div class="setrow"><span class="lbl">${t('durationSet')}</span><span class="timerset"><input type="number" min="5" max="360" data-min value="${c.durationMin}"> ${t('minutesWord')}
+          <button class="preset" data-preset="60">60</button><button class="preset" data-preset="120">120</button><button class="preset" data-preset="150">150</button><button class="preset" data-preset="180">180</button></span></div>
+        <p class="note">${t('durationNote')}</p>`:''}`:''}
+      <div class="startrow"><button class="btn primary" data-ha="start">${t('startBtn')}</button><button class="btn ghost" data-ha="back">${t('backBtn')}</button></div></div>`;}
+  const hist=history.length?`<div class="panel"><h3>${t('historyTitle')}</h3><ul class="hist">${history.map(h=>`<li><span class="chip ${h.version==='9'?'v9':'v10'}">RHCSA ${h.version}·${h.variant}</span><span>${h.examMode?t('examMode'):t('studyMode')}</span><span style="color:var(--mute)">${new Date(h.date).toLocaleDateString()}</span><span class="sc">${h.correct}/${h.total}</span></li>`).join('')}</ul></div>`:'';
+  const free=`<div class="panel"><h3>${t('freeTitle')}</h3><p class="note" style="margin-top:0">${t('freeDesc')}</p><div class="startrow"><button class="btn" data-ha="free">${t('freeBtn')}</button><button class="btn ghost" data-ha="import">${t('importBtn')}</button></div></div>`;
+  $('#homeScreen').innerHTML=`<div class="home"><h2>${t('homeTitle')}</h2><p class="lead">${t('homeLead')}</p>${resume}${cards}${panel}${hist}${free}</div>`}
+function startFree(){session=null;LS.set('lt.attempt',null);Q=globalQ;P=globalProg;mode='random';$('#mode').value=mode;search='';curIdx=-1;setScreen('attempt');buildQueue(false);renderTop();if(innerWidth<900)$('#listBox').open=false;open(0)}
+function goHome(ask){if(ask&&inVariant()&&!session.finished&&!confirm(t('confirmExit')))return;clearInterval(timerId);homeVer=null;setScreen('home');renderHome()}
+function onHomeClick(e){
+  const vc=e.target.closest('[data-ver]');if(vc){homeVer=vc.dataset.ver;renderHome();$('#homeScreen').querySelector('.panel')?.scrollIntoView({behavior:'smooth',block:'nearest'});return}
+  const vp=e.target.closest('[data-vp]');if(vp){homeCfg.variant=vp.dataset.vp;renderHome();return}
+  const sg=e.target.closest('[data-seg]');if(sg){homeCfg.examMode=sg.dataset.seg==='exam';renderHome();return}
+  const pr=e.target.closest('[data-preset]');if(pr){homeCfg.durationMin=+pr.dataset.preset;renderHome();return}
+  const ha=e.target.closest('[data-ha]');if(!ha)return;const a=ha.dataset.ha;
+  if(a==='start')startSession(Object.assign({version:homeVer},homeCfg));
+  else if(a==='back'){homeVer=null;renderHome()}
+  else if(a==='resume')loadSession();
+  else if(a==='free')startFree();
+  else if(a==='import')openImport();}
+function onHomeChange(e){const sw=e.target.closest('[data-sw]');if(sw){homeCfg[sw.dataset.sw]=sw.checked;if(sw.dataset.sw==='timed')renderHome()}}
+function onHomeInput(e){const mn=e.target.closest('[data-min]');if(mn){const v=parseInt(mn.value,10);if(v>0)homeCfg.durationMin=Math.min(360,Math.max(5,v))}}
+function onResultsClick(e){const b=e.target.closest('[data-ra]');if(!b)return;const a=b.dataset.ra;
+  if(a==='review'){setScreen('attempt');renderSessionBar();buildQueue(false);renderTop();open(0)}
+  else if(a==='retry')startSession({version:session.version,variant:session.variant,examMode:session.examMode,shuffle:session.shuffle,showHelp:!session.examMode,timed:session.timed,durationMin:session.durationMin});
+  else if(a==='home')goHome(false)}
+
 /* ---------- start ---------- */
-$('#mode').value=mode;
-resetEnv();buildQueue(false);renderTop();
-if(innerWidth<900)$('#listBox').open=false;
-open(0);
+$('#mode').value=mode;resetEnv();
+$('#btnHome').addEventListener('click',()=>goHome(true));
+$('#sessBar').addEventListener('click',e=>{const b=e.target.closest('[data-sa]');if(!b)return;if(b.dataset.sa==='finish'){if(confirm(t('confirmFinish')))finishSession(false)}else if(b.dataset.sa==='results'){renderResults();setScreen('results');renderSessionBar()}});
+$('#homeScreen').addEventListener('click',onHomeClick);
+$('#homeScreen').addEventListener('change',onHomeChange);
+$('#homeScreen').addEventListener('input',onHomeInput);
+$('#resultsScreen').addEventListener('click',onResultsClick);
+$('#fCat').addEventListener('change',e=>{filterCat=parseInt(e.target.value,10);buildQueue(false);renderTop();open(0)});
+$('#fLvl').addEventListener('change',e=>{filterLevel=e.target.value;buildQueue(false);renderTop();open(0)});
+if(inVariant()&&!session.finished){loadSession()}
+else{Q=globalQ;P=globalProg;mode='random';$('#mode').value=mode;buildQueue(false);renderTop();setScreen('home');renderHome();if(innerWidth<900)$('#listBox').open=false}
 window.__sim={runLine,resetEnv,runChecks,parse,get fs(){return fs},get users(){return users},get groups(){return groups},get banks(){return BANKS},get sample(){return SAMPLE},setSink(v){sink=v},getSink(){return sink}};
 }
 </script>
