@@ -1,0 +1,230 @@
+Question 1 of 24
+Essential tools. The file /root/src.txt has several lines. Save every line containing "alpha", in order, to /root/match.txt.
+SETUP: echo "alpha one" > /root/src.txt
+echo "other two" >> /root/src.txt
+echo "alpha three" >> /root/src.txt
+SOLUTION: grep alpha /root/src.txt > /root/match.txt
+cat /root/match.txt
+CHECK: file /root/match.txt; contains /root/match.txt alpha; notcontains /root/match.txt other
+EXPLANATION: grep prints matching lines in order; ">" overwrites the output file.
+
+Question 2 of 24
+Essential tools. Create the archive /root/backup.tar.gz of the directory /usr/local, compressed with gzip.
+SOLUTION: tar czf /root/backup.tar.gz /usr/local
+tar tzf /root/backup.tar.gz
+CHECK: file /root/backup.tar.gz
+EXPLANATION: tar flags: c=create, z=gzip, j=bzip2, f=file.
+
+Question 3 of 24
+Essential tools. Create the directory /srv/shared owned by group shared with mode 2770 (setgid).
+SETUP: groupadd shared
+SOLUTION: mkdir -p /srv/shared
+chown root:shared /srv/shared
+chmod 2770 /srv/shared
+ls -ld /srv/shared
+CHECK: dir /srv/shared; owner /srv/shared root:shared; perm /srv/shared 2770
+EXPLANATION: The leading 2 is the setgid bit: new files inherit the directory group.
+
+Question 4 of 24
+Manage software. Configure access to the repository at http://repo.example.com/BaseOS and install the httpd package from it.
+SOLUTION: dnf config-manager --add-repo http://repo.example.com/BaseOS
+dnf install -y httpd
+dnf repolist
+CHECK: repo BaseOS; pkg httpd
+EXPLANATION: config-manager --add-repo writes a .repo file (baseurl, enabled=1) under /etc/yum.repos.d.
+
+Question 5 of 24
+Manage software. Install the postfix package (a repository is already configured in SETUP) and confirm it is installed.
+SETUP: dnf config-manager --add-repo http://repo.example.com/BaseOS
+SOLUTION: dnf install -y postfix
+rpm -q postfix
+CHECK: pkg postfix
+EXPLANATION: dnf install pulls from any enabled repo; rpm -q verifies an installed package.
+
+Question 6 of 24
+Shell scripts. Write /root/checkfile.sh that takes one argument ($1) and, using if/test, prints "<arg> exists" if it is a regular file, else "<arg> not found". Make it executable.
+SOLUTION: echo '#!/bin/bash' > /root/checkfile.sh
+echo 'if [ -f "$1" ]; then' >> /root/checkfile.sh
+echo '  echo "$1 exists"' >> /root/checkfile.sh
+echo 'else' >> /root/checkfile.sh
+echo '  echo "$1 not found"' >> /root/checkfile.sh
+echo 'fi' >> /root/checkfile.sh
+chmod +x /root/checkfile.sh
+CHECK: file /root/checkfile.sh; contains /root/checkfile.sh then; contains /root/checkfile.sh exists; contains /root/checkfile.sh not found
+EXPLANATION: [ -f "$1" ] tests for a regular file; quote "$1" for safety.
+
+Question 7 of 24
+Shell scripts. Write /root/greetall.sh that loops over all command-line arguments with a for loop and prints "Arg: <value>" for each. Make it executable.
+SOLUTION: echo '#!/bin/bash' > /root/greetall.sh
+echo 'for a in "$@"; do' >> /root/greetall.sh
+echo '  echo "Arg: $a"' >> /root/greetall.sh
+echo 'done' >> /root/greetall.sh
+chmod +x /root/greetall.sh
+CHECK: file /root/greetall.sh; contains /root/greetall.sh for a in; contains /root/greetall.sh Arg:
+EXPLANATION: "$@" expands to all positional parameters.
+
+Question 8 of 24
+Operate running systems. Set the system's default boot target to the graphical target.
+SOLUTION: systemctl set-default graphical.target
+systemctl get-default
+CHECK: target graphical
+EXPLANATION: set-default repoints default.target; multi-user is text, graphical adds a GUI.
+
+Question 9 of 24
+Operate running systems. Make the system journal persistent across reboots (stored in /var/log/journal).
+SETUP: mkdir -p /etc/systemd
+echo "[Journal]" > /etc/systemd/journald.conf
+SOLUTION: echo "Storage=persistent" >> /etc/systemd/journald.conf
+mkdir -p /var/log/journal
+systemctl restart systemd-journald
+CHECK: contains /etc/systemd/journald.conf persistent; dir /var/log/journal
+EXPLANATION: Storage=persistent plus /var/log/journal keeps journals after reboot.
+
+Question 10 of 24
+Configure local storage. Add a swap area of about 770 MiB on /dev/vdb, activated automatically at boot, without destroying existing data.
+SOLUTION: parted -s /dev/vdb mklabel gpt
+parted -s /dev/vdb mkpart primary 1MiB 771MiB
+mkswap /dev/vdb1
+echo "/dev/vdb1 none swap defaults 0 0" >> /etc/fstab
+swapon -a
+CHECK: swap 700
+EXPLANATION: mkswap formats the partition; the fstab swap line activates it at boot.
+
+Question 11 of 24
+Configure local storage. On /dev/vdb create a partition, a physical volume, the volume group vgdata, and a 500 MiB logical volume lvdata formatted xfs.
+SOLUTION: parted -s /dev/vdb mklabel gpt
+parted -s /dev/vdb mkpart primary 1MiB 1GiB
+pvcreate /dev/vdb1
+vgcreate vgdata /dev/vdb1
+lvcreate -L 500M -n lvdata vgdata
+mkfs.xfs /dev/vgdata/lvdata
+CHECK: pv /dev/vdb1; vg vgdata; lv vgdata lvdata; fs /dev/vgdata/lvdata xfs
+EXPLANATION: LVM stack: partition -> pvcreate -> vgcreate -> lvcreate.
+
+Question 12 of 24
+Configure local storage. The volume group vgdata already exists on /dev/vdb1. Non-destructively add a PV from /dev/vdc and extend vgdata onto it.
+SETUP: parted -s /dev/vdb mklabel gpt
+parted -s /dev/vdb mkpart primary 1MiB 1GiB
+pvcreate /dev/vdb1
+vgcreate vgdata /dev/vdb1
+SOLUTION: parted -s /dev/vdc mklabel gpt
+parted -s /dev/vdc mkpart primary 1MiB 2GiB
+pvcreate /dev/vdc1
+vgextend vgdata /dev/vdc1
+CHECK: pv /dev/vdc1; vg vgdata
+EXPLANATION: vgextend adds free PV space to an existing VG.
+
+Question 13 of 24
+Create and configure file systems. Create a 400 MiB logical volume lvweb in VG vgweb on /dev/vdb, format it ext4, and mount it at /mnt/web persistently.
+SOLUTION: parted -s /dev/vdb mklabel gpt
+parted -s /dev/vdb mkpart primary 1MiB 1GiB
+pvcreate /dev/vdb1
+vgcreate vgweb /dev/vdb1
+lvcreate -L 400M -n lvweb vgweb
+mkfs.ext4 /dev/vgweb/lvweb
+mkdir -p /mnt/web
+echo "/dev/vgweb/lvweb /mnt/web ext4 defaults 0 0" >> /etc/fstab
+mount -a
+CHECK: fs /dev/vgweb/lvweb ext4; mounted /mnt/web; fstab /mnt/web
+EXPLANATION: The fstab entry + mount -a makes the mount persist; you may use UUID or LABEL.
+
+Question 14 of 24
+Create and configure file systems. The xfs logical volume vo (VG vgx) is mounted at /mnt/grow and is 200 MiB. Extend the LV and its filesystem by 200 MiB.
+SETUP: parted -s /dev/vdc mklabel gpt
+parted -s /dev/vdc mkpart primary 1MiB 2GiB
+pvcreate /dev/vdc1
+vgcreate vgx /dev/vdc1
+lvcreate -L 200M -n vo vgx
+mkfs.xfs /dev/vgx/vo
+mkdir -p /mnt/grow
+mount /dev/vgx/vo /mnt/grow
+SOLUTION: lvextend -r -L +200M /dev/vgx/vo
+df -h /mnt/grow
+lvs
+CHECK: lvsize vgx vo 380 420; mounted /mnt/grow
+EXPLANATION: lvextend -r grows the LV and the filesystem together (else xfs_growfs/resize2fs after).
+
+Question 15 of 24
+Deploy, configure, and maintain systems. Schedule a cron job for user maria that runs "/usr/local/bin/report.sh" on the schedule 30 2 * * *.
+SETUP: useradd maria
+SOLUTION: crontab -e -u maria
+30 2 * * * /usr/local/bin/report.sh
+crontab -l -u maria
+CHECK: cron maria "30 2 * * *" /usr/local/bin/report.sh
+EXPLANATION: cron fields: minute hour day-of-month month day-of-week.
+
+Question 16 of 24
+Deploy, configure, and maintain systems. As root, schedule a one-time at job that writes "done" into /root/at.log at 23:00.
+SOLUTION: echo 'echo "done" > /root/at.log' | at 23:00
+atq
+CHECK: atjob /root/at.log
+EXPLANATION: at runs a command once; pipe the command into it or type it and press Ctrl-D.
+
+Question 17 of 24
+Deploy, configure, and maintain systems. Configure the system as a chrony time client of time.example.com and make chronyd running and enabled at boot.
+SETUP: echo "pool 2.pool.ntp.org iburst" > /etc/chrony.conf
+SOLUTION: echo "server time.example.com iburst" >> /etc/chrony.conf
+systemctl enable --now chronyd
+systemctl restart chronyd
+CHECK: contains /etc/chrony.conf time.example.com; enabled chronyd; active chronyd
+EXPLANATION: chrony reads servers from /etc/chrony.conf; the service must be enabled to persist.
+
+Question 18 of 24
+Manage basic networking. Set the hostname to web01.example.com and give connection "System eth0" the static IPv4 192.168.56.20/24, gateway 192.168.56.1, DNS 192.168.56.1.
+SOLUTION: hostnamectl set-hostname web01.example.com
+nmcli con mod "System eth0" ipv4.method manual ipv4.addresses 192.168.56.20/24 ipv4.gateway 192.168.56.1 ipv4.dns 192.168.56.1
+nmcli con up "System eth0"
+CHECK: hostname web01.example.com; ip4addr 192.168.56.20/24; ip4gw 192.168.56.1; ip4dns 192.168.56.1; ip4method manual
+EXPLANATION: ipv4.method manual makes the address static; NetworkManager persists the profile.
+
+Question 19 of 24
+Manage basic networking. Open TCP port 8080/tcp permanently in the default firewall zone and reload firewalld.
+SOLUTION: firewall-cmd --permanent --add-port=8080/tcp
+firewall-cmd --reload
+firewall-cmd --list-ports
+CHECK: fw 8080/tcp
+EXPLANATION: --permanent writes the rule; --reload applies it to the running firewall.
+
+Question 20 of 24
+Manage users and groups. Create user fiona with UID 3001, login shell /bin/bash, and password Secret123!.
+SOLUTION: useradd -u 3001 -s /bin/bash fiona
+echo 'Secret123!' | passwd --stdin fiona
+CHECK: uid fiona 3001; shell fiona /bin/bash; password fiona
+EXPLANATION: -u sets UID, -s the shell; passwd --stdin sets the password non-interactively.
+
+Question 21 of 24
+Manage users and groups. Create group editors and add users egor and ella to it as a supplementary group.
+SETUP: useradd egor
+useradd ella
+SOLUTION: groupadd editors
+usermod -aG editors egor
+usermod -aG editors ella
+CHECK: group editors; ingroup egor editors; ingroup ella editors
+EXPLANATION: usermod -aG adds a supplementary group without dropping existing ones.
+
+Question 22 of 24
+Manage users and groups. User sam already exists. Set the maximum password age so it must change every 60 days.
+SETUP: useradd sam
+echo redhat | passwd --stdin sam
+SOLUTION: chage -M 60 sam
+chage -l sam
+CHECK: maxdays sam 60
+EXPLANATION: chage -M sets the maximum password age in days.
+
+Question 23 of 24
+Manage security. Put SELinux into enforcing mode and turn the boolean httpd_can_network_connect on persistently.
+SETUP: setenforce 0
+SOLUTION: setenforce 1
+getenforce
+setsebool -P httpd_can_network_connect on
+getsebool httpd_can_network_connect
+CHECK: selinux enforcing; sebool httpd_can_network_connect on
+EXPLANATION: setenforce changes the running mode; setsebool -P persists the boolean.
+
+Question 24 of 24
+Manage security. Grant group ops full sudo rights via /etc/sudoers.d/ops, mode 440.
+SETUP: groupadd ops
+SOLUTION: echo "%ops ALL=(ALL) ALL" > /etc/sudoers.d/ops
+chmod 440 /etc/sudoers.d/ops
+CHECK: contains /etc/sudoers.d/ops %ops; contains /etc/sudoers.d/ops ALL; perm /etc/sudoers.d/ops 440
+EXPLANATION: A drop-in in /etc/sudoers.d keeps changes modular; %group denotes a group rule.
