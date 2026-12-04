@@ -7,6 +7,9 @@ SOLUTION: grep error /root/src.txt > /root/match.txt
 cat /root/match.txt
 CHECK: file /root/match.txt; contains /root/match.txt error; notcontains /root/match.txt other
 EXPLANATION: grep prints matching lines in order; ">" overwrites the output file.
+HINT: grep PATTERN FILE prints matching lines; redirect with > to the new file.
+LEVEL: easy
+TIME: 5
 
 Question 2 of 24
 Essential tools. Create the archive /root/backup.tar.gz of the directory /var/log, compressed with gzip.
@@ -14,6 +17,9 @@ SOLUTION: tar czf /root/backup.tar.gz /var/log
 tar tzf /root/backup.tar.gz
 CHECK: file /root/backup.tar.gz
 EXPLANATION: tar flags: c=create, z=gzip, j=bzip2, f=file.
+HINT: tar czf creates a gzip archive; name the file last argument first.
+LEVEL: easy
+TIME: 5
 
 Question 3 of 24
 Essential tools. Create the directory /srv/project owned by group project with mode 2770 (setgid).
@@ -24,6 +30,9 @@ chmod 2770 /srv/project
 ls -ld /srv/project
 CHECK: dir /srv/project; owner /srv/project root:project; perm /srv/project 2770
 EXPLANATION: The leading 2 is the setgid bit: new files inherit the directory group.
+HINT: chmod 2770 sets rwxrws---; the leading 2 is setgid. Set the group owner with chown root:GROUP.
+LEVEL: easy
+TIME: 5
 
 Question 4 of 24
 Manage software. Configure access to the repository at http://content.example.com/BaseOS and install the mariadb-server package from it.
@@ -32,6 +41,9 @@ dnf install -y mariadb-server
 dnf repolist
 CHECK: repo BaseOS; pkg mariadb-server
 EXPLANATION: config-manager --add-repo writes a .repo file (baseurl, enabled=1) under /etc/yum.repos.d.
+HINT: dnf config-manager --add-repo URL, then dnf install -y PKG.
+LEVEL: med
+TIME: 7
 
 Question 5 of 24
 Manage software. (Self-check) Add the Flathub Flatpak remote and install the app org.gnome.gedit from it.
@@ -39,6 +51,9 @@ SOLUTION: flatpak remote-add --if-not-exists flathub https://flathub.org/repo/fl
 flatpak install -y flathub org.gnome.gedit
 flatpak list
 EXPLANATION: Flatpak is a separate app system from RPM (new in the RHEL 10 objectives). Not emulated here: self-mark after confirming the commands.
+HINT: flatpak remote-add to register Flathub, then flatpak install -y flathub APP.
+LEVEL: med
+TIME: 7
 
 Question 6 of 24
 Shell scripts. Write /root/exists.sh that takes one argument ($1) and, using if/test, prints "<arg> exists" if it is a regular file, else "<arg> not found". Make it executable.
@@ -51,6 +66,9 @@ echo 'fi' >> /root/exists.sh
 chmod +x /root/exists.sh
 CHECK: file /root/exists.sh; contains /root/exists.sh then; contains /root/exists.sh exists; contains /root/exists.sh not found
 EXPLANATION: [ -f "$1" ] tests for a regular file; quote "$1" for safety.
+HINT: Use if [ -f "$1" ]; then ... else ... fi, and chmod +x the file.
+LEVEL: med
+TIME: 9
 
 Question 7 of 24
 Shell scripts. Write /root/loopall.sh that loops over all command-line arguments with a for loop and prints "Arg: <value>" for each. Make it executable.
@@ -61,6 +79,9 @@ echo 'done' >> /root/loopall.sh
 chmod +x /root/loopall.sh
 CHECK: file /root/loopall.sh; contains /root/loopall.sh for a in; contains /root/loopall.sh Arg:
 EXPLANATION: "$@" expands to all positional parameters.
+HINT: for a in "$@"; do echo "Arg: $a"; done.
+LEVEL: med
+TIME: 9
 
 Question 8 of 24
 Operate running systems. Set the system's default boot target to the graphical target.
@@ -68,6 +89,9 @@ SOLUTION: systemctl set-default graphical.target
 systemctl get-default
 CHECK: target graphical
 EXPLANATION: set-default repoints default.target; multi-user is text, graphical adds a GUI.
+HINT: systemctl set-default TARGET.target.
+LEVEL: med
+TIME: 6
 
 Question 9 of 24
 Operate running systems. Start and enable the firewalld service so it also starts at boot, then confirm it is active.
@@ -75,6 +99,9 @@ SOLUTION: systemctl enable --now firewalld
 systemctl status firewalld
 CHECK: enabled firewalld; active firewalld
 EXPLANATION: enable --now both enables at boot and starts now.
+HINT: systemctl enable --now SERVICE enables at boot and starts it immediately.
+LEVEL: med
+TIME: 6
 
 Question 10 of 24
 Configure local storage. Add a swap area of about 1024 MiB on /dev/vdb, activated automatically at boot, without destroying existing data.
@@ -85,6 +112,9 @@ echo "/dev/vdb1 none swap defaults 0 0" >> /etc/fstab
 swapon -a
 CHECK: swap 950
 EXPLANATION: mkswap formats the partition; the fstab swap line activates it at boot.
+HINT: parted a partition, mkswap it, add an fstab swap line, then swapon -a.
+LEVEL: hard
+TIME: 14
 
 Question 11 of 24
 Configure local storage. On /dev/vdb create a partition, a physical volume, the volume group vgapp, and a 500 MiB logical volume lvapp formatted xfs.
@@ -96,6 +126,9 @@ lvcreate -L 500M -n lvapp vgapp
 mkfs.xfs /dev/vgapp/lvapp
 CHECK: pv /dev/vdb1; vg vgapp; lv vgapp lvapp; fs /dev/vgapp/lvapp xfs
 EXPLANATION: LVM stack: partition -> pvcreate -> vgcreate -> lvcreate.
+HINT: Build the stack in order: parted -> pvcreate -> vgcreate -> lvcreate -L 500M -n NAME VG -> mkfs.
+LEVEL: hard
+TIME: 13
 
 Question 12 of 24
 Configure local storage. The volume group vgapp already exists on /dev/vdb1. Non-destructively add a PV from /dev/vdc and extend vgapp onto it.
@@ -109,9 +142,12 @@ pvcreate /dev/vdc1
 vgextend vgapp /dev/vdc1
 CHECK: pv /dev/vdc1; vg vgapp
 EXPLANATION: vgextend adds free PV space to an existing VG.
+HINT: Make a new partition + pvcreate on the second disk, then vgextend VG /dev/DEV1.
+LEVEL: hard
+TIME: 13
 
 Question 13 of 24
-Create and configure file systems. Create a 600 MiB logical volume lvvol in VG vgvol on /dev/vdb, format it ext4, and mount it at /data persistently.
+Create and configure file systems. Create a 600 MiB logical volume lvvol in VG vgvol on /dev/vdb, format it ext4, and mount it at /data persistently (by UUID or LABEL is fine).
 SOLUTION: parted -s /dev/vdb mklabel gpt
 parted -s /dev/vdb mkpart primary 1MiB 1GiB
 pvcreate /dev/vdb1
@@ -123,9 +159,12 @@ echo "/dev/vgvol/lvvol /data ext4 defaults 0 0" >> /etc/fstab
 mount -a
 CHECK: fs /dev/vgvol/lvvol ext4; mounted /data; fstab /data
 EXPLANATION: The fstab entry + mount -a makes the mount persist; you may use UUID or LABEL.
+HINT: After mkfs, add an /etc/fstab line (device/UUID/LABEL, mountpoint, fstype, defaults) and run mount -a.
+LEVEL: hard
+TIME: 13
 
 Question 14 of 24
-Create and configure file systems. The xfs logical volume grow (VG vggrow) is mounted at /mnt/grow and is 250 MiB. Extend the LV and its filesystem by 250 MiB.
+Create and configure file systems. The xfs logical volume grow (VG vggrow) is mounted at /mnt/grow and is 250 MiB. Extend the LV and its filesystem by 250 MiB without unmounting or losing data.
 SETUP: parted -s /dev/vdc mklabel gpt
 parted -s /dev/vdc mkpart primary 1MiB 2GiB
 pvcreate /dev/vdc1
@@ -139,6 +178,9 @@ df -h /mnt/grow
 lvs
 CHECK: lvsize vggrow grow 480 520; mounted /mnt/grow
 EXPLANATION: lvextend -r grows the LV and the filesystem together (else xfs_growfs/resize2fs after).
+HINT: lvextend -r -L +SIZE /dev/VG/LV grows the volume and the mounted xfs together.
+LEVEL: hard
+TIME: 13
 
 Question 15 of 24
 Deploy, configure, and maintain systems. Schedule a cron job for user lucy that runs "logger "exam run"" on the schedule 15 15 * * 0.
@@ -148,6 +190,9 @@ SOLUTION: crontab -e -u lucy
 crontab -l -u lucy
 CHECK: cron lucy "15 15 * * 0" logger
 EXPLANATION: cron fields: minute hour day-of-month month day-of-week.
+HINT: crontab -e -u USER, then a line "min hour dom mon dow COMMAND".
+LEVEL: med
+TIME: 8
 
 Question 16 of 24
 Deploy, configure, and maintain systems. As root, schedule a one-time at job that writes "done" into /root/backup.log at 06:15.
@@ -155,6 +200,9 @@ SOLUTION: echo 'echo "done" > /root/backup.log' | at 06:15
 atq
 CHECK: atjob /root/backup.log
 EXPLANATION: at runs a command once; pipe the command into it or type it and press Ctrl-D.
+HINT: echo 'COMMAND' | at HH:MM schedules a one-time job; check with atq.
+LEVEL: med
+TIME: 8
 
 Question 17 of 24
 Deploy, configure, and maintain systems. Configure the system as a chrony time client of 172.24.40.10 and make chronyd running and enabled at boot.
@@ -164,6 +212,9 @@ systemctl enable --now chronyd
 systemctl restart chronyd
 CHECK: contains /etc/chrony.conf 172.24.40.10; enabled chronyd; active chronyd
 EXPLANATION: chrony reads servers from /etc/chrony.conf; the service must be enabled to persist.
+HINT: Add a "server HOST iburst" line to /etc/chrony.conf and enable --now chronyd.
+LEVEL: med
+TIME: 8
 
 Question 18 of 24
 Manage basic networking. Set the hostname to srvA.example.com and give connection "System eth0" the static IPv4 192.168.122.140/25, gateway 192.168.122.1, DNS 8.8.8.8.
@@ -172,6 +223,9 @@ nmcli con mod "System eth0" ipv4.method manual ipv4.addresses 192.168.122.140/25
 nmcli con up "System eth0"
 CHECK: hostname srvA.example.com; ip4addr 192.168.122.140/25; ip4gw 192.168.122.1; ip4dns 8.8.8.8; ip4method manual
 EXPLANATION: ipv4.method manual makes the address static; NetworkManager persists the profile.
+HINT: hostnamectl set-hostname NAME; nmcli con mod "System eth0" ipv4.method manual ipv4.addresses ... gateway ... dns ...; then con up.
+LEVEL: med
+TIME: 8
 
 Question 19 of 24
 Manage basic networking. Open TCP port 2222/tcp permanently in the default firewall zone and reload firewalld.
@@ -180,6 +234,9 @@ firewall-cmd --reload
 firewall-cmd --list-ports
 CHECK: fw 2222/tcp
 EXPLANATION: --permanent writes the rule; --reload applies it to the running firewall.
+HINT: firewall-cmd --permanent --add-port=PORT/tcp, then firewall-cmd --reload.
+LEVEL: med
+TIME: 8
 
 Question 20 of 24
 Manage users and groups. Create user nadia with UID 5200, login shell /bin/bash, and password P@ssw0rd9.
@@ -187,6 +244,9 @@ SOLUTION: useradd -u 5200 -s /bin/bash nadia
 echo 'P@ssw0rd9' | passwd --stdin nadia
 CHECK: uid nadia 5200; shell nadia /bin/bash; password nadia
 EXPLANATION: -u sets UID, -s the shell; passwd --stdin sets the password non-interactively.
+HINT: useradd -u UID -s SHELL NAME, then echo PASS | passwd --stdin NAME.
+LEVEL: easy
+TIME: 6
 
 Question 21 of 24
 Manage users and groups. Create group admins2 and add users pavel and rita to it as a supplementary group.
@@ -197,6 +257,9 @@ usermod -aG admins2 pavel
 usermod -aG admins2 rita
 CHECK: group admins2; ingroup pavel admins2; ingroup rita admins2
 EXPLANATION: usermod -aG adds a supplementary group without dropping existing ones.
+HINT: groupadd NAME; usermod -aG NAME USER for each member (keep -a!).
+LEVEL: easy
+TIME: 6
 
 Question 22 of 24
 Manage users and groups. User dmitry already exists. Set the maximum password age so it must change every 45 days.
@@ -206,6 +269,9 @@ SOLUTION: chage -M 45 dmitry
 chage -l dmitry
 CHECK: maxdays dmitry 45
 EXPLANATION: chage -M sets the maximum password age in days.
+HINT: chage -M DAYS USER sets the maximum password age.
+LEVEL: easy
+TIME: 6
 
 Question 23 of 24
 Manage security. Put SELinux into enforcing mode and turn the boolean ftpd_full_access on persistently.
@@ -216,6 +282,9 @@ setsebool -P ftpd_full_access on
 getsebool ftpd_full_access
 CHECK: selinux enforcing; sebool ftpd_full_access on
 EXPLANATION: setenforce changes the running mode; setsebool -P persists the boolean.
+HINT: setenforce 1 for enforcing; setsebool -P BOOLEAN on makes the boolean persistent.
+LEVEL: med
+TIME: 8
 
 Question 24 of 24
 Manage security. Grant group maintainers full sudo rights via /etc/sudoers.d/maintainers, mode 440.
@@ -224,3 +293,6 @@ SOLUTION: echo "%maintainers ALL=(ALL) ALL" > /etc/sudoers.d/maintainers
 chmod 440 /etc/sudoers.d/maintainers
 CHECK: contains /etc/sudoers.d/maintainers %maintainers; contains /etc/sudoers.d/maintainers ALL; perm /etc/sudoers.d/maintainers 440
 EXPLANATION: A drop-in in /etc/sudoers.d keeps changes modular; %group denotes a group rule.
+HINT: Write "%GROUP ALL=(ALL) ALL" into /etc/sudoers.d/GROUP and chmod 440 it.
+LEVEL: med
+TIME: 8
