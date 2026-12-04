@@ -127,6 +127,8 @@ JSON тоже поддерживается:
 |---|---|
 | [`questions/rhcsa-ex200-current.txt`](questions/rhcsa-ex200-current.txt) | **24 задания по актуальным целям экзамена EX200** (RHEL 10), по всем темам: инструменты, работа с системой, локальные диски и LVM, файловые системы, развёртывание, сеть, пользователи и группы, безопасность. Все с автопроверкой. **Загружен по умолчанию.** |
 | [`questions/rhcsa-exam-111.txt`](questions/rhcsa-exam-111.txt) | **Полная база из 111 заданий** с эталонными решениями (из практического экзамена). Автопроверка там, где симулятор умеет (31 задание); остальные — с показом решения и ручной отметкой. Загружается через «Загрузить вопросы». |
+| **Группа RHEL 9** — [`rhcsa9-exam-A.txt`](questions/rhcsa9-exam-A.txt), [`-B`](questions/rhcsa9-exam-B.txt), [`-C`](questions/rhcsa9-exam-C.txt) | **3 варианта полного экзамена по 24 задания** для сдающих RHEL 9 EX200. По всем 10 целям, в порядке целей. Без Flatpak. По 22 задания с автопроверкой в каждом варианте. |
+| **Группа RHEL 10** — [`rhcsa10-exam-A.txt`](questions/rhcsa10-exam-A.txt), [`-B`](questions/rhcsa10-exam-B.txt), [`-C`](questions/rhcsa10-exam-C.txt) | **3 варианта полного экзамена по 24 задания** для сдающих RHEL 10 EX200. То же, плюс задания RHEL 10: Flatpak и systemd-таймер (с ручной отметкой). |
 | [`questions/rhcsa-objectives-24.txt`](questions/rhcsa-objectives-24.txt) | **24 задания, по одному–три на каждую из 10 официальных категорий целей RHCSA** (инструменты, ПО, сценарии, работа с системой, локальные диски, файловые системы, развёртывание, сеть, пользователи/группы, безопасность). 23 с автопроверкой, 1 (Flatpak) — с ручной отметкой. Загружается через «Загрузить вопросы». |
 | [`questions/rhcsa10-mock.txt`](questions/rhcsa10-mock.txt) | **40 заданий из свежего пробного экзамена RHCSA 10** (сеть/hostname, репозитории DNF, SELinux-порт, пользователи и группы, cron, chrony, grep/find, tar, umask, sudo, ACL, ссылки, swap, LVM, at, systemd-таймер). 38 с автопроверкой, 2 — с ручной отметкой. Загружается через «Загрузить вопросы». |
 | [`questions/rhcsa-sample-30.txt`](questions/rhcsa-sample-30.txt) | Прежний демонабор из 30 заданий. |
@@ -137,6 +139,8 @@ JSON тоже поддерживается:
 index.html                         ← всё приложение: UI, эмулятор оболочки, парсер, проверки
 questions/rhcsa-ex200-current.txt  ← набор по умолчанию (24 задания, актуальные цели)
 questions/rhcsa-exam-111.txt       ← полная база из 111 заданий
+questions/rhcsa9-exam-{A,B,C}.txt  ← группа RHEL 9: 3 варианта по 24 задания
+questions/rhcsa10-exam-{A,B,C}.txt ← группа RHEL 10: 3 варианта по 24 задания
 questions/rhcsa-objectives-24.txt  ← 24 задания по 10 категориям целей RHCSA
 questions/rhcsa10-mock.txt         ← пробный экзамен RHCSA 10 (40 заданий)
 questions/rhcsa-sample-30.txt      ← прежний демонабор
