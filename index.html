@@ -390,7 +390,7 @@ function resetEnv(){
   users=[{n:'root',uid:0,gid:0,home:'/root',sh:'/bin/bash',pw:'$6$x'},{n:'bin',uid:1,gid:1,home:'/bin',sh:'/sbin/nologin'},{n:'daemon',uid:2,gid:2,home:'/sbin',sh:'/sbin/nologin'},{n:'nobody',uid:65534,gid:65534,home:'/',sh:'/sbin/nologin'}];
   groups=[{n:'root',gid:0,m:[]},{n:'bin',gid:1,m:[]},{n:'daemon',gid:2,m:[]},{n:'wheel',gid:10,m:[]},{n:'users',gid:100,m:[]},{n:'nobody',gid:65534,m:[]}];
   hostName='server1.example.com';fs=mkd();
-  for(const p of ['bin','boot','dev','etc','etc/skel','etc/ssh','home','mnt','opt','proc','root','run','srv','tmp','usr','usr/bin','usr/sbin','usr/share','usr/share/dict','usr/share/doc','var','var/log','var/tmp','var/spool','var/spool/mail'])put('/'+p,mkd());
+  for(const p of ['bin','boot','dev','etc','etc/skel','etc/ssh','home','mnt','opt','proc','root','run','srv','tmp','usr','usr/bin','usr/sbin','usr/share','usr/share/dict','usr/share/doc','usr/local','usr/local/bin','usr/local/sbin','usr/local/etc','usr/local/lib','usr/local/share','var','var/log','var/tmp','var/spool','var/spool/mail'])put('/'+p,mkd());
   fs.c.root.m=0o550;fs.c.tmp.m=0o1777;fs.c.var.c.tmp.m=0o1777;
   put('/dev/null',{t:'f',m:0o666,u:0,g:0,d:'',mt:now()});
   put('/etc/passwd',{t:'f',m:0o644,u:0,g:0,gen:'passwd',mt:now()});
@@ -406,6 +406,10 @@ function resetEnv(){
   put('/etc/skel/.bashrc',mkf('# .bashrc\n'));put('/etc/skel/.bash_profile',mkf('# .bash_profile\n'));
   put('/root/.bashrc',mkf('# .bashrc\nalias rm=\'rm -i\'\n'));put('/root/anaconda-ks.cfg',mkf('#version=RHEL9\nlang en_US.UTF-8\n',0o600));
   put('/usr/share/dict/words',mkf(WORDS));
+  put('/usr/local/bin/backup.sh',mkf('#!/bin/bash\n# local helper script\necho "running local backup"\n',0o755));
+  put('/usr/local/bin/hello',mkf('#!/bin/bash\necho "hello from /usr/local"\n',0o755));
+  put('/usr/local/etc/app.conf',mkf('# local application config\nmode=production\nport=8080\n'));
+  put('/usr/local/share/README',mkf('Files under /usr/local are not managed by the package manager.\n'));
   put('/var/log/messages',mkf('Dec  4 09:12:01 server1 systemd[1]: Started Session 1 of User root.\nDec  4 09:13:44 server1 sshd[1201]: Accepted password for root from 192.168.10.1\nDec  4 09:20:10 server1 kernel: XFS (dm-0): Ending clean mount\n',0o600));
   put('/etc/yum.repos.d',mkd());put('/var/spool/cron',mkd(0o700));
   put('/etc/chrony.conf',mkf('# Use public servers from the pool.ntp.org project.\npool 2.rhel.pool.ntp.org iburst\ndriftfile /var/lib/chrony/drift\nmakestep 1.0 3\nrtcsync\n'));
