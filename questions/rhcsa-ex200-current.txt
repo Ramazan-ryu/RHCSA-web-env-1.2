@@ -1,0 +1,232 @@
+Question 1 of 24
+Essential tools. Find every line that contains the string "nologin" in /etc/passwd and save those lines, in their original order, to /root/nologin.txt.
+SOLUTION: grep nologin /etc/passwd > /root/nologin.txt
+cat /root/nologin.txt
+CHECK: file /root/nologin.txt; contains /root/nologin.txt nologin
+EXPLANATION: grep keeps the original order. ">" overwrites the target file; use ">>" to append.
+
+Question 2 of 24
+Essential tools. For the file /etc/hosts create a hard link named /root/hosts.hard and a symbolic (soft) link named /root/hosts.sym.
+SOLUTION: ln /etc/hosts /root/hosts.hard
+ln -s /etc/hosts /root/hosts.sym
+ls -l /root/hosts.hard /root/hosts.sym
+CHECK: exists /root/hosts.hard; link /root/hosts.sym /etc/hosts
+EXPLANATION: A hard link shares the same inode as the target. A symbolic link (ln -s) is a separate file that points to a path.
+
+Question 3 of 24
+Essential tools. Create the archive /root/localbackup.tar.gz that contains the directory /usr/local, compressed with gzip.
+SOLUTION: tar czf /root/localbackup.tar.gz /usr/local
+tar tf /root/localbackup.tar.gz
+CHECK: file /root/localbackup.tar.gz
+EXPLANATION: c = create, z = gzip, f = file. Use j for bzip2 (.tar.bz2) or J for xz (.tar.xz). List an archive with tar tf.
+
+Question 4 of 24
+Operate running systems. Set the system's default boot target to the multi-user (text) target.
+SOLUTION: systemctl set-default multi-user.target
+systemctl get-default
+CHECK: target multi-user
+EXPLANATION: multi-user.target is the non-graphical target; graphical.target adds a GUI. Check with systemctl get-default.
+
+Question 5 of 24
+Operate running systems. Find every file on the system owned by the user harry and copy it into the directory /opt/harryfiles (create the directory).
+SETUP: useradd harry
+echo SECRET-HARRY-42 > /home/harry/evidence.txt
+chown harry:harry /home/harry/evidence.txt
+SOLUTION: mkdir -p /opt/harryfiles
+find / -user harry -type f -exec cp -a {} /opt/harryfiles/ \; 2>/dev/null
+ls -l /opt/harryfiles
+CHECK: dir /opt/harryfiles; anyfile /opt/harryfiles SECRET-HARRY-42
+EXPLANATION: find ... -exec CMD {} \; runs CMD once per match; {} is replaced by each path.
+
+Question 6 of 24
+Local storage. Add a 2 GiB swap area on disk /dev/vdb that is activated automatically at boot, without touching the existing swap.
+SOLUTION: parted -s /dev/vdb mklabel gpt
+parted -s /dev/vdb mkpart primary 1MiB 2GiB
+parted -s /dev/vdb set 1 swap on
+mkswap /dev/vdb1
+blkid /dev/vdb1
+echo "/dev/vdb1 none swap defaults 0 0" >> /etc/fstab
+swapon -a
+swapon -s
+free -m
+CHECK: swap 1900
+EXPLANATION: Partition it, mkswap, add a line to /etc/fstab (so it survives reboot), then swapon -a. On a real exam reference it by UUID from blkid (e.g. "UUID=... none swap defaults 0 0"). free -m shows the new total.
+
+Question 7 of 24
+Local storage. On disk /dev/vdb create a 512 MiB partition, put an ext4 filesystem on it, and mount it persistently at /mnt/data (mount by UUID in /etc/fstab).
+SOLUTION: parted -s /dev/vdb mklabel gpt
+parted -s /dev/vdb mkpart primary 1MiB 513MiB
+mkfs.ext4 /dev/vdb1
+mkdir -p /mnt/data
+blkid /dev/vdb1
+echo "/dev/vdb1 /mnt/data ext4 defaults 0 0" >> /etc/fstab
+mount -a
+df -h /mnt/data
+CHECK: fs /dev/vdb1 ext4; mounted /mnt/data; fstab /mnt/data
+EXPLANATION: On a real exam reference the device by UUID from blkid (e.g. "UUID=... /mnt/data ext4 defaults 0 0"). Always test the line with "mount -a" before you reboot — a bad entry can stop the system from booting.
+
+Question 8 of 24
+Local storage / LVM. On /dev/vdb create a volume group with a 16 MiB physical extent size, then a logical volume named "lv" of 50 extents, format it ext4 and mount it persistently at /mnt/data.
+SOLUTION: parted -s /dev/vdb mklabel gpt
+parted -s /dev/vdb mkpart primary 1MiB 2GiB
+pvcreate /dev/vdb1
+vgcreate -s 16M vgdata /dev/vdb1
+lvcreate -l 50 -n lv vgdata
+mkfs.ext4 /dev/vgdata/lv
+mkdir -p /mnt/data
+echo "/dev/vgdata/lv /mnt/data ext4 defaults 0 0" >> /etc/fstab
+mount -a
+CHECK: vg vgdata pe 16M; lv vgdata lv; lvsize vgdata lv 760 840; fs /dev/vgdata/lv ext4; mounted /mnt/data; fstab /mnt/data
+EXPLANATION: 50 extents × 16 MiB = 800 MiB. -l counts extents; -L takes a size (e.g. -L 800M).
+
+Question 9 of 24
+File systems. The logical volume vo in volume group vgx is mounted at /mnt/vo and is 190 MiB. Grow it (and its filesystem) so the filesystem is between 280 and 320 MiB, keeping the data.
+SETUP: parted -s /dev/vdc mklabel gpt
+parted -s /dev/vdc mkpart primary 1MiB 1GiB
+pvcreate /dev/vdc1
+vgcreate vgx /dev/vdc1
+lvcreate -L 190M -n vo vgx
+mkfs.ext4 /dev/vgx/vo
+mkdir -p /mnt/vo
+mount /dev/vgx/vo /mnt/vo
+SOLUTION: lvextend -r -L 300M /dev/vgx/vo
+df -h /mnt/vo; lvs
+CHECK: lvsize vgx vo 280 320
+EXPLANATION: lvextend -r grows the LV and the filesystem in one step. Without -r you must also run resize2fs (ext4) or xfs_growfs (xfs).
+
+Question 10 of 24
+File systems / ACLs. Copy /etc/fstab to /var/tmp/acltest. The user alice must be able to read and write the copy; the user bob must have no access at all. Everyone else keeps read access.
+SETUP: useradd alice
+useradd bob
+SOLUTION: cp /etc/fstab /var/tmp/acltest
+setfacl -m u:alice:rw /var/tmp/acltest
+setfacl -m u:bob:--- /var/tmp/acltest
+getfacl /var/tmp/acltest
+CHECK: file /var/tmp/acltest; acl /var/tmp/acltest u:alice rw; acl /var/tmp/acltest u:bob ---
+EXPLANATION: A named-user ACL entry overrides the "others" permission bits for that user.
+
+Question 11 of 24
+File systems / collaboration. Create the shared directory /home/project owned by group devs. Members of devs can read and write in it; other users have no access; and new files created inside automatically belong to group devs.
+SETUP: groupadd devs
+SOLUTION: mkdir -p /home/project
+chgrp devs /home/project
+chmod 2770 /home/project
+ls -ld /home/project
+CHECK: dir /home/project; owner /home/project :devs; perm /home/project 2770
+EXPLANATION: The leading 2 is the setgid bit — new files inherit the directory's group. 770 = rwx for owner and group, nothing for others.
+
+Question 12 of 24
+File systems / NFS. Mount the NFS export 172.24.40.10:/exports/data at /mnt/nfs, persistently across reboots.
+SOLUTION: mkdir -p /mnt/nfs
+echo "172.24.40.10:/exports/data /mnt/nfs nfs defaults 0 0" >> /etc/fstab
+mount -a
+df -h /mnt/nfs
+CHECK: mounted /mnt/nfs; fstab /mnt/nfs
+EXPLANATION: Network filesystems go in /etc/fstab with type nfs. The nfs-utils package provides the client; "mount -a" activates the entry.
+
+Question 13 of 24
+Deploy & maintain. Configure a cron job (for root) that runs the command "echo hello" every day at 14:23.
+SOLUTION: crontab -e
+23 14 * * * echo hello
+crontab -l
+CHECK: cron root "23 14 * * *" echo hello
+EXPLANATION: Fields are: minute hour day-of-month month day-of-week command. crontab -e opens your crontab; crond must be enabled (it is by default).
+
+Question 14 of 24
+Deploy & maintain. As the user natasha, create a cron job that runs /bin/echo hiya every day at 14:23.
+SETUP: useradd natasha
+SOLUTION: crontab -e -u natasha
+23 14 * * * /bin/echo hiya
+crontab -l -u natasha
+CHECK: cron natasha "23 14 * * *" /bin/echo hiya
+EXPLANATION: crontab -u USER edits another user's crontab (run as root). The job runs with that user's identity.
+
+Question 15 of 24
+Deploy & maintain / services. Install and run a web server reachable on port 80. The page served must contain the text "Welcome to serverX". Make httpd start at boot and open the http service in the firewall.
+SETUP: dnf config-manager --add-repo http://content.example.com/BaseOS
+SOLUTION: dnf install -y httpd
+echo "Welcome to serverX" > /var/www/html/index.html
+systemctl enable --now httpd
+firewall-cmd --permanent --add-service=http
+firewall-cmd --reload
+systemctl status httpd
+CHECK: pkg httpd; enabled httpd; active httpd; contains /var/www/html/index.html "Welcome to serverX"; fw http
+EXPLANATION: "enable --now" turns the service on at boot and starts it immediately. Remember the firewall: without --add-service=http the page is unreachable.
+
+Question 16 of 24
+Deploy & maintain / services. Install an FTP server (vsftpd) that allows anonymous download from /var/ftp/pub. Make it start at boot and open the ftp service in the firewall.
+SETUP: dnf config-manager --add-repo http://content.example.com/BaseOS
+SOLUTION: dnf install -y vsftpd
+systemctl enable --now vsftpd
+firewall-cmd --permanent --add-service=ftp
+firewall-cmd --reload
+CHECK: pkg vsftpd; enabled vsftpd; active vsftpd; fw ftp
+EXPLANATION: Anonymous download is on by default in vsftpd's config. Enable+start the service and open the firewall.
+
+Question 17 of 24
+Deploy & maintain / time. Configure the system to synchronize its time with the NTP server 172.24.40.10 using chrony.
+SOLUTION: echo "server 172.24.40.10 iburst" >> /etc/chrony.conf
+systemctl enable --now chronyd
+systemctl restart chronyd
+chronyc sources
+CHECK: contains /etc/chrony.conf 172.24.40.10; enabled chronyd; active chronyd
+EXPLANATION: Add a "server <ip> iburst" line to /etc/chrony.conf and restart chronyd. timedatectl should then show "NTP service: active".
+
+Question 18 of 24
+Deploy & maintain / software. Configure a software repository named "baseos" whose packages are at http://content.example.com/BaseOS, so that dnf can install from it.
+SOLUTION: dnf config-manager --add-repo http://content.example.com/BaseOS
+dnf repolist
+CHECK: repo content.example.com/BaseOS
+EXPLANATION: A repo is a file in /etc/yum.repos.d/ with baseurl= and enabled=1. config-manager --add-repo creates one for you; for exam work gpgcheck=0 is common.
+
+Question 19 of 24
+Basic networking. Set the system's static hostname to serverX.example.com.
+SOLUTION: hostnamectl set-hostname serverX.example.com
+hostname
+CHECK: hostname serverX.example.com
+EXPLANATION: hostnamectl set-hostname writes /etc/hostname and applies it immediately.
+
+Question 20 of 24
+Users & groups. Create the user alex with UID 1234 and password "alex111". alex's login shell must be non-interactive (no interactive login).
+SOLUTION: useradd -u 1234 -s /sbin/nologin alex
+echo alex111 | passwd --stdin alex
+id alex
+CHECK: uid alex 1234; shell alex /sbin/nologin; password alex
+EXPLANATION: -s /sbin/nologin denies interactive login. passwd --stdin sets the password non-interactively.
+
+Question 21 of 24
+Users & groups. Create the group ops with GID 5000, then create the users mia and leo and make ops an additional (supplementary) group for both.
+SOLUTION: groupadd -g 5000 ops
+useradd -G ops mia
+useradd -G ops leo
+id mia; id leo
+CHECK: gid ops 5000; ingroup mia ops; ingroup leo ops
+EXPLANATION: -G adds supplementary groups at creation; for an existing user use usermod -aG ops USER (the -a keeps the user's other groups).
+
+Question 22 of 24
+Users & groups / aging. The user sam already exists. Configure sam's password so it must be changed at least every 60 days.
+SETUP: useradd sam
+echo redhat | passwd --stdin sam
+SOLUTION: chage -M 60 sam
+chage -l sam
+CHECK: maxdays sam 60
+EXPLANATION: chage -M sets the maximum password age in days. chage -l shows all aging settings.
+
+Question 23 of 24
+Security / firewall. Open the https service and TCP port 8080 in the firewall, permanently.
+SOLUTION: firewall-cmd --permanent --add-service=https
+firewall-cmd --permanent --add-port=8080/tcp
+firewall-cmd --reload
+firewall-cmd --list-all
+CHECK: fw https; fw 8080/tcp
+EXPLANATION: --permanent writes the rule to disk; --reload loads it into the running firewall. Without --reload the change is not active.
+
+Question 24 of 24
+Security / SELinux & sudo. Put SELinux in enforcing mode, turn the boolean httpd_enable_homedirs on (persistently), and allow members of the group admins to run any command with sudo via a drop-in file in /etc/sudoers.d.
+SETUP: groupadd admins
+SOLUTION: setenforce 1
+getenforce
+setsebool -P httpd_enable_homedirs on
+echo "%admins ALL=(ALL) ALL" > /etc/sudoers.d/admins
+CHECK: selinux enforcing; sebool httpd_enable_homedirs on; contains /etc/sudoers.d/admins "%admins"
+EXPLANATION: setenforce 1 switches to enforcing now; set SELINUX=enforcing in /etc/selinux/config to make it permanent. setsebool -P makes a boolean change persistent. A %group line in /etc/sudoers.d grants sudo to a whole group.
