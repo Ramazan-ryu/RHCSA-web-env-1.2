@@ -1,0 +1,410 @@
+Question 1 of 40
+RHCSA 10 — Static network & hostname. Configure a persistent static IPv4 address 192.168.122.150/24, gateway 192.168.122.1, DNS 8.8.8.8 and set the hostname to node1.lab.example.com. The settings must survive a reboot.
+SOLUTION: hostnamectl set-hostname node1.lab.example.com
+nmcli con mod "System eth0" ipv4.method manual ipv4.addresses 192.168.122.150/24 ipv4.gateway 192.168.122.1 ipv4.dns 8.8.8.8
+nmcli con up "System eth0"
+CHECK: hostname node1.lab.example.com; ip4addr 192.168.122.150/24; ip4gw 192.168.122.1; ip4dns 8.8.8.8; ip4method manual
+EXPLANATION: nmcli writes a persistent profile under /etc/NetworkManager/system-connections/. A DNS search domain would be added with ipv4.dns-search lab.example.com.
+
+Question 2 of 40
+RHCSA 10 — Static network with /25 netmask. Configure node1.domain250.example.com with IP 192.168.122.140, netmask 255.255.255.128 (/25), gateway 192.168.122.1, DNS 8.8.8.8, persistent across reboot.
+SOLUTION: hostnamectl set-hostname node1.domain250.example.com
+nmcli con mod "System eth0" ipv4.method manual ipv4.addresses 192.168.122.140/25 ipv4.gateway 192.168.122.1 ipv4.dns 8.8.8.8
+nmcli con up "System eth0"
+CHECK: hostname node1.domain250.example.com; ip4addr 192.168.122.140/25; ip4gw 192.168.122.1; ip4dns 8.8.8.8
+EXPLANATION: 255.255.255.128 is a /25 prefix. nmcli takes the address as CIDR (192.168.122.140/25).
+
+Question 3 of 40
+RHCSA 10 — Two DNF repositories. Configure BaseOS and AppStream repositories (GPG checking not required, both enabled and functional).
+BaseOS:    http://dl.rockylinux.org/pub/rocky/9/BaseOS/x86_64/os/
+AppStream: http://dl.rockylinux.org/pub/rocky/9/AppStream/x86_64/os/
+SOLUTION: dnf config-manager --add-repo http://dl.rockylinux.org/pub/rocky/9/BaseOS/x86_64/os/
+dnf config-manager --add-repo http://dl.rockylinux.org/pub/rocky/9/AppStream/x86_64/os/
+dnf repolist
+CHECK: repo rocky/9/BaseOS; repo rocky/9/AppStream
+EXPLANATION: Each repo is a file in /etc/yum.repos.d/ with baseurl= and enabled=1. For exam work add gpgcheck=0.
+
+Question 4 of 40
+RHCSA 10 — Troubleshoot SELinux for Apache on port 82. httpd is pre-configured to listen on port 82. Make all HTML under /var/www/html served, httpd listening on 82, and http://node1:82 reachable. Do NOT move content and do NOT set SELinux permissive.
+SETUP: dnf config-manager --add-repo http://content.example.com/BaseOS
+dnf install -y httpd
+mkdir -p /var/www/html
+echo "<h1>node1</h1>" > /var/www/html/index.html
+SOLUTION: semanage port -a -t http_port_t -p tcp 82
+sed -i 's/^Listen .*/Listen 82/' /etc/httpd/conf/httpd.conf
+restorecon -Rv /var/www/html
+systemctl enable --now httpd
+firewall-cmd --permanent --add-port=82/tcp
+firewall-cmd --reload
+CHECK: pkg httpd; enabled httpd; selinux enforcing; fw 82/tcp
+EXPLANATION: The real fix is labelling the port for SELinux (semanage port -a -t http_port_t -p tcp 82) and opening it in the firewall — both are needed because 82 is non-standard. SELinux/port labelling is practised on a VM; here the firewall and enforcing-mode parts auto-check.
+
+Question 5 of 40
+RHCSA 10 — Users and groups. Create group sysmgrs. Create john and emma (password compedel, supplementary group sysmgrs). Create michael with a non-interactive shell, NOT a member of sysmgrs.
+SOLUTION: groupadd sysmgrs
+useradd -G sysmgrs john
+useradd -G sysmgrs emma
+useradd -s /sbin/nologin michael
+echo compedel | passwd --stdin john
+echo compedel | passwd --stdin emma
+CHECK: group sysmgrs; ingroup john sysmgrs; ingroup emma sysmgrs; password john; shell michael /sbin/nologin; notingroup michael sysmgrs
+EXPLANATION: -G adds supplementary groups at creation; michael gets no sysmgrs membership and /sbin/nologin denies interactive login.
+
+Question 6 of 40
+RHCSA 10 — Users with primary/supplementary groups and UID. Create group dev_sys. Create harry (primary group dev_sys, shell /bin/bash); sarah (supplementary dev_sys, shell /sbin/nologin); kevin (UID 1905, supplementary dev_sys). Password for all: RhEl1905@@@
+SOLUTION: groupadd dev_sys
+useradd -g dev_sys -s /bin/bash harry
+useradd -G dev_sys -s /sbin/nologin sarah
+useradd -u 1905 -G dev_sys kevin
+echo 'RhEl1905@@@' | passwd --stdin harry
+echo 'RhEl1905@@@' | passwd --stdin sarah
+echo 'RhEl1905@@@' | passwd --stdin kevin
+CHECK: group dev_sys; primary harry dev_sys; shell sarah /sbin/nologin; ingroup sarah dev_sys; uid kevin 1905; ingroup kevin dev_sys; password harry
+EXPLANATION: -g sets the primary group; -G sets supplementary groups. On a real system you could set all three passwords in one loop: for u in harry sarah kevin; do echo 'RhEl1905@@@' | passwd --stdin $u; done
+
+Question 7 of 40
+RHCSA 10 — Create user with specific UID and password. Create alex with UID 2345 and password Compedel@124.
+SOLUTION: useradd -u 2345 alex
+echo 'Compedel@124' | passwd --stdin alex
+CHECK: uid alex 2345; password alex
+EXPLANATION: -u sets the UID; passwd --stdin sets the password non-interactively.
+
+Question 8 of 40
+RHCSA 10 — Create user with UID, comment and nologin shell. Create bob with UID 2112, comment "mock1-user", shell /sbin/nologin and password trootent.
+SOLUTION: useradd -u 2112 -c "mock1-user" -s /sbin/nologin bob
+echo trootent | passwd --stdin bob
+CHECK: uid bob 2112; shell bob /sbin/nologin; password bob
+EXPLANATION: -c sets the GECOS comment field.
+
+Question 9 of 40
+RHCSA 10 — Cron for user john. Create a cron job in john's personal crontab that runs /bin/echo "hello world" every day at 12:30.
+SETUP: useradd john
+SOLUTION: crontab -e -u john
+30 12 * * * /bin/echo "hello world"
+crontab -l -u john
+CHECK: cron john "30 12 * * *" /bin/echo
+EXPLANATION: Fields: minute hour day-of-month month day-of-week command. 30 12 = 12:30 daily.
+
+Question 10 of 40
+RHCSA 10 — Cron for harry on selected weekdays. Create a cron job in harry's personal crontab that runs at 09:00 on Mon, Tue, Wed and Thu and backs up /etc.
+SETUP: useradd harry
+SOLUTION: crontab -e -u harry
+0 9 * * 1-4 tar czf /root/etc-backup.tar.gz /etc
+crontab -l -u harry
+CHECK: cron harry "0 9 * * 1-4" tar
+EXPLANATION: Day-of-week 1-4 is Monday–Thursday (0 and 7 are Sunday).
+
+Question 11 of 40
+RHCSA 10 — Cron with logger for mike. Create a cron job in mike's crontab that logs "Mock Exam in progress." with logger at 15:15 on Sunday.
+SETUP: useradd mike
+SOLUTION: crontab -e -u mike
+15 15 * * 0 logger "Mock Exam in progress."
+crontab -l -u mike
+CHECK: cron mike "15 15 * * 0" logger
+EXPLANATION: 15:15 = "15 15"; Sunday = 0 (or 7).
+
+Question 12 of 40
+RHCSA 10 — NTP/chrony client. Configure the system to synchronize time with classroom.example.com.
+SOLUTION: echo "server classroom.example.com iburst" >> /etc/chrony.conf
+systemctl enable --now chronyd
+systemctl restart chronyd
+CHECK: contains /etc/chrony.conf classroom.example.com; enabled chronyd; active chronyd
+EXPLANATION: Add "server <host> iburst" to /etc/chrony.conf and restart chronyd; verify with chronyc sources -v.
+
+Question 13 of 40
+RHCSA 10 — Grep to a file. Save every line containing "listen" in /etc/httpd/conf/httpd.conf to /root/finds, overwriting it if present.
+SETUP: mkdir -p /etc/httpd/conf
+echo "Listen 80" > /etc/httpd/conf/httpd.conf
+echo "# listen directive" >> /etc/httpd/conf/httpd.conf
+echo "ServerRoot /etc/httpd" >> /etc/httpd/conf/httpd.conf
+SOLUTION: grep listen /etc/httpd/conf/httpd.conf > /root/finds
+cat /root/finds
+CHECK: file /root/finds; contains /root/finds listen
+EXPLANATION: ">" overwrites the output file. Use grep -i to match Listen and listen regardless of case.
+
+Question 14 of 40
+RHCSA 10 — Grep preserving order. Copy all lines containing "warn" from /var/log/messages to /tmp/warning_logs.
+SETUP: echo "Dec 4 kernel: all good" > /var/log/messages
+echo "Dec 4 httpd: warn low memory" >> /var/log/messages
+echo "Dec 4 sshd: accepted" >> /var/log/messages
+SOLUTION: grep warn /var/log/messages > /tmp/warning_logs
+CHECK: file /tmp/warning_logs; contains /tmp/warning_logs warn
+EXPLANATION: grep keeps the original line order.
+
+Question 15 of 40
+RHCSA 10 — Find by owner and copy. Find all files owned by user oliver and copy them under /root/oliver-files/.
+SETUP: useradd oliver
+echo OLIVERDATA > /home/oliver/notes.txt
+chown oliver:oliver /home/oliver/notes.txt
+SOLUTION: mkdir -p /root/oliver-files
+find / -user oliver -type f -exec cp -a {} /root/oliver-files/ \; 2>/dev/null
+CHECK: dir /root/oliver-files; anyfile /root/oliver-files OLIVERDATA
+EXPLANATION: find ... -exec cp {} DIR/ \; copies each match.
+
+Question 16 of 40
+RHCSA 10 — Gzip tar archive. Create a gzip-compressed tar archive /root/Backup.tar.gz of /usr/local.
+SOLUTION: tar czf /root/Backup.tar.gz /usr/local
+tar tf /root/Backup.tar.gz
+CHECK: file /root/Backup.tar.gz
+EXPLANATION: c=create, z=gzip, f=file.
+
+Question 17 of 40
+RHCSA 10 — Bzip2 tar archive. Create /logs.bkp.tar of /var/log compressed with bzip2.
+SOLUTION: tar cjf /logs.bkp.tar /var/log
+CHECK: file /logs.bkp.tar
+EXPLANATION: j selects bzip2 compression.
+
+Question 18 of 40
+RHCSA 10 — Default permissions for user john. Make john's new files default to read-only by owner (r--------) and new directories to r-x------, persistently at every login.
+SETUP: useradd john
+SOLUTION: echo "umask 377" >> /home/john/.bashrc
+chown john:john /home/john/.bashrc
+CHECK: contains /home/john/.bashrc 377
+EXPLANATION: umask 377 removes all but the owner read bit from files (0666 & ~0377 = 0400). Putting it in ~/.bashrc makes it persistent for that user.
+
+Question 19 of 40
+RHCSA 10 — Default permissions for user bob. Make bob's new files default to 644 and new directories to 755, persistent and only for bob.
+SETUP: useradd bob
+SOLUTION: echo "umask 022" >> /home/bob/.bashrc
+chown bob:bob /home/bob/.bashrc
+CHECK: contains /home/bob/.bashrc 022
+EXPLANATION: umask 022 gives files 644 and directories 755. ~/.bashrc applies it per user at login.
+
+Question 20 of 40
+RHCSA 10 — Passwordless sudo for a user. Configure sudo so that user student can run any command as root without a password prompt.
+SETUP: useradd student
+SOLUTION: echo "student ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/student
+chmod 440 /etc/sudoers.d/student
+CHECK: contains /etc/sudoers.d/student NOPASSWD
+EXPLANATION: A drop-in file in /etc/sudoers.d/ is the safe way; NOPASSWD removes the password prompt. Edit with visudo -f to validate syntax.
+
+Question 21 of 40
+RHCSA 10 — Passwordless sudo for a group. Allow members of group linux_admins to run any command via sudo without a password.
+SETUP: groupadd linux_admins
+SOLUTION: echo "%linux_admins ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/linux_admins
+chmod 440 /etc/sudoers.d/linux_admins
+CHECK: contains /etc/sudoers.d/linux_admins %linux_admins; contains /etc/sudoers.d/linux_admins NOPASSWD
+EXPLANATION: A %group line grants sudo to a whole group.
+
+Question 22 of 40
+RHCSA 10 — ACLs on a copied file. Copy /etc/hosts to /tmp/hostlist. Owner root, group linux_admins, not executable by others, james rw, group developers read-only, guest no access; then write the ACL to /root/acl.txt.
+SETUP: groupadd linux_admins
+groupadd developers
+useradd james
+useradd guest
+SOLUTION: cp /etc/hosts /tmp/hostlist
+chown root:linux_admins /tmp/hostlist
+chmod o-x /tmp/hostlist
+setfacl -m u:james:rw /tmp/hostlist
+setfacl -m g:developers:r /tmp/hostlist
+setfacl -m u:guest:--- /tmp/hostlist
+getfacl /tmp/hostlist > /root/acl.txt
+CHECK: file /tmp/hostlist; owner /tmp/hostlist root:linux_admins; acl /tmp/hostlist u:james rw; acl /tmp/hostlist g:developers r; acl /tmp/hostlist u:guest ---; file /root/acl.txt
+EXPLANATION: Named-user/group ACL entries override the base permission bits for those users/groups.
+
+Question 23 of 40
+RHCSA 10 — Hard and symbolic links. Create /root/original.txt with content, a hard link /root/hardlink.txt and a symbolic link /root/softlink.txt, both pointing to it.
+SOLUTION: echo "content" > /root/original.txt
+ln /root/original.txt /root/hardlink.txt
+ln -s /root/original.txt /root/softlink.txt
+ls -l /root/hardlink.txt /root/softlink.txt
+CHECK: file /root/original.txt; exists /root/hardlink.txt; link /root/softlink.txt /root/original.txt
+EXPLANATION: A hard link shares the target's inode; a symbolic link (ln -s) is a separate file pointing to a path.
+
+Question 24 of 40
+RHCSA 10 — Add a swap partition (770 MiB). Add a 770 MiB swap area on /dev/vdb that activates at boot, without touching existing swap.
+SOLUTION: parted -s /dev/vdb mklabel gpt
+parted -s /dev/vdb mkpart primary 1MiB 771MiB
+parted -s /dev/vdb set 1 swap on
+mkswap /dev/vdb1
+echo "/dev/vdb1 none swap defaults 0 0" >> /etc/fstab
+swapon -a
+CHECK: swap 700
+EXPLANATION: Partition, mkswap, add an fstab line (so it persists), then swapon -a. On a real exam reference it by UUID from blkid.
+
+Question 25 of 40
+RHCSA 10 — Add a swap partition (512 MiB). Configure a 512 MiB swap area on /dev/vdb, active immediately and persistent, without changing existing swap.
+SOLUTION: parted -s /dev/vdb mklabel gpt
+parted -s /dev/vdb mkpart primary 1MiB 513MiB
+mkswap /dev/vdb1
+echo "/dev/vdb1 none swap defaults 0 0" >> /etc/fstab
+swapon -a
+CHECK: swap 460
+EXPLANATION: The swap check confirms a new active swap of at least the requested size and a matching fstab entry.
+
+Question 26 of 40
+RHCSA 10 — Extend a logical volume + filesystem. The ext4 logical volume lv_rhel in volume group vg_rhel (on /dev/vdc) is mounted at /mnt/rhel10. Extend the LV and its filesystem by 500 MiB.
+SETUP: parted -s /dev/vdc mklabel gpt
+parted -s /dev/vdc mkpart primary 1MiB 2GiB
+pvcreate /dev/vdc1
+vgcreate vg_rhel /dev/vdc1
+lvcreate -L 500M -n lv_rhel vg_rhel
+mkfs.ext4 /dev/vg_rhel/lv_rhel
+mkdir -p /mnt/rhel10
+mount /dev/vg_rhel/lv_rhel /mnt/rhel10
+SOLUTION: lvextend -r -L +500M /dev/vg_rhel/lv_rhel
+df -h /mnt/rhel10; lvs
+CHECK: lvsize vg_rhel lv_rhel 980 1040; mounted /mnt/rhel10
+EXPLANATION: lvextend -r grows the LV and the filesystem together (resize2fs for ext4). 500M + 500M ≈ 1000 MiB.
+
+Question 27 of 40
+RHCSA 10 — Create a new logical volume (16 MiB extents, xfs). On /dev/vdc create a partition, a VG with 16 MiB extents, a 60-extent LV, format xfs, mount persistently at /mnt/qa.
+SOLUTION: parted -s /dev/vdc mklabel gpt
+parted -s /dev/vdc mkpart primary 1MiB 2GiB
+pvcreate /dev/vdc1
+vgcreate -s 16M vg_qa /dev/vdc1
+lvcreate -l 60 -n lv_qa vg_qa
+mkfs.xfs /dev/vg_qa/lv_qa
+mkdir -p /mnt/qa
+echo "/dev/vg_qa/lv_qa /mnt/qa xfs defaults 0 0" >> /etc/fstab
+mount -a
+CHECK: vg vg_qa pe 16M; lv vg_qa lv_qa; lvsize vg_qa lv_qa 920 980; fs /dev/vg_qa/lv_qa xfs; mounted /mnt/qa; fstab /mnt/qa
+EXPLANATION: 60 extents × 16 MiB = 960 MiB. -l counts extents; -L takes a size.
+
+Question 28 of 40
+RHCSA 10 — Volume group with two LVs. Create a 3 GB VG "vgdata" (PE size 16 MB) on /dev/vdb. Create datacl1 (10 PE, ext4, mounted at /backup) and datacl2 (1 GB, xfs, mounted at /logs), both persistent.
+SOLUTION: parted -s /dev/vdb mklabel gpt
+parted -s /dev/vdb mkpart primary 1MiB 3100MiB
+pvcreate /dev/vdb1
+vgcreate -s 16M vgdata /dev/vdb1
+lvcreate -l 10 -n datacl1 vgdata
+lvcreate -L 1G -n datacl2 vgdata
+mkfs.ext4 /dev/vgdata/datacl1
+mkfs.xfs /dev/vgdata/datacl2
+mkdir -p /backup /logs
+echo "/dev/vgdata/datacl1 /backup ext4 defaults 0 0" >> /etc/fstab
+echo "/dev/vgdata/datacl2 /logs xfs defaults 0 0" >> /etc/fstab
+mount -a
+CHECK: vg vgdata pe 16M; lv vgdata datacl1; lvsize vgdata datacl1 150 170; fs /dev/vgdata/datacl2 xfs; mounted /backup; mounted /logs; fstab /backup; fstab /logs
+EXPLANATION: 10 PE × 16 MB = 160 MB for datacl1; datacl2 is 1 GB.
+
+Question 29 of 40
+RHCSA 10 — Create and mount a logical volume. Create VG vg_rhcsa and LV lv_rhcsa (800 MiB, ext4) on /dev/vdb, mounted persistently at /mnt/rhcsa.
+SOLUTION: parted -s /dev/vdb mklabel gpt
+parted -s /dev/vdb mkpart primary 1MiB 1GiB
+pvcreate /dev/vdb1
+vgcreate vg_rhcsa /dev/vdb1
+lvcreate -L 800M -n lv_rhcsa vg_rhcsa
+mkfs.ext4 /dev/vg_rhcsa/lv_rhcsa
+mkdir -p /mnt/rhcsa
+echo "/dev/vg_rhcsa/lv_rhcsa /mnt/rhcsa ext4 defaults 0 0" >> /etc/fstab
+mount -a
+CHECK: vg vg_rhcsa; lv vg_rhcsa lv_rhcsa; lvsize vg_rhcsa lv_rhcsa 760 840; fs /dev/vg_rhcsa/lv_rhcsa ext4; mounted /mnt/rhcsa; fstab /mnt/rhcsa
+EXPLANATION: Verify with lvs, df -hT and by testing /etc/fstab with mount -a before reboot.
+
+Question 30 of 40
+RHCSA 10 — New partitions and extend a VG. Create two 2 GiB partitions on /dev/vdc and use one of them to extend the existing VG vgdata.
+SETUP: parted -s /dev/vdb mklabel gpt
+parted -s /dev/vdb mkpart primary 1MiB 1GiB
+pvcreate /dev/vdb1
+vgcreate vgdata /dev/vdb1
+SOLUTION: parted -s /dev/vdc mkpart primary 1MiB 2GiB
+parted -s /dev/vdc mkpart primary 2GiB 4GiB
+pvcreate /dev/vdc1
+vgextend vgdata /dev/vdc1
+CHECK: pv /dev/vdc1; vg vgdata
+EXPLANATION: Add the new partition as a PV (pvcreate), then vgextend the VG onto it.
+
+Question 31 of 40
+RHCSA 10 — Resize a logical volume into a range. Resize lvol1 in VG vgmock so that after reboot its size is between 3000 MB and 3100 MB.
+SETUP: parted -s /dev/vdb mklabel gpt
+parted -s /dev/vdb mkpart primary 1MiB 5GiB
+pvcreate /dev/vdb1
+vgcreate -s 32M vgmock /dev/vdb1
+lvcreate -L 1G -n lvol1 vgmock
+mkfs.ext4 /dev/vgmock/lvol1
+mkdir -p /exam
+mount /dev/vgmock/lvol1 /exam
+SOLUTION: lvextend -r -L 3050M /dev/vgmock/lvol1
+lvs; df -h /exam
+CHECK: lvsize vgmock lvol1 3000 3100
+EXPLANATION: -r resizes the filesystem with the LV so the data stays intact. Pick a target inside the required range (3050M).
+
+Question 32 of 40
+RHCSA 10 — at one-time job. As root, schedule an at job that writes "Task executed successfully" into /tmp/at_task.log at 00:00 on 2 February 2025.
+SOLUTION: echo 'echo "Task executed successfully" > /tmp/at_task.log' | at 00:00 2025-02-02
+atq
+CHECK: atjob /tmp/at_task.log
+EXPLANATION: at reads the command from stdin; atq lists pending jobs, atrm removes one. (The date is in the past here, but the command form is what matters.)
+
+Question 33 of 40
+RHCSA 10 — Install a package and enable the service. Install vsftpd, enable it at boot and make sure it is running now.
+SETUP: dnf config-manager --add-repo http://content.example.com/BaseOS
+SOLUTION: dnf install -y vsftpd
+systemctl enable --now vsftpd
+CHECK: pkg vsftpd; enabled vsftpd; active vsftpd
+EXPLANATION: "enable --now" turns the service on at boot and starts it immediately.
+
+Question 34 of 40
+RHCSA 10 — Collaboration directory. Create /home/managers owned by group dev_sys. Members get rwx, others nothing, root keeps full access, and new files inherit the group.
+SETUP: groupadd dev_sys
+SOLUTION: mkdir -p /home/managers
+chgrp dev_sys /home/managers
+chmod 2770 /home/managers
+ls -ld /home/managers
+CHECK: dir /home/managers; owner /home/managers :dev_sys; perm /home/managers 2770
+EXPLANATION: The leading 2 (setgid) makes new files inherit the directory's group; 770 gives owner+group full access and others none.
+
+Question 35 of 40
+RHCSA 10 — Find SGID files and copy. Find all files with the SGID bit set under / and copy them to /opt/sgidfiles.
+SOLUTION: mkdir -p /opt/sgidfiles
+find / -perm -2000 -type f -exec cp -a {} /opt/sgidfiles/ \; 2>/dev/null
+ls -l /opt/sgidfiles
+CHECK: dir /opt/sgidfiles
+EXPLANATION: find / -perm -2000 matches files whose SGID bit is set (-perm -MODE = all of these bits present).
+
+Question 36 of 40
+RHCSA 10 — Find by size and set SGID on the target. Copy all files under /usr/local between 30k and 50k to /root/d1, then set the SGID bit on /root/d1.
+SOLUTION: mkdir -p /root/d1
+find /usr/local -type f -size +30k -size -50k -exec cp -a {} /root/d1/ \; 2>/dev/null
+chmod g+s /root/d1
+ls -ld /root/d1
+CHECK: dir /root/d1; perm /root/d1 2755
+EXPLANATION: -size +30k -size -50k selects files larger than 30k and smaller than 50k; chmod g+s sets the SGID bit (mode 2755 on a 0755 directory).
+
+Question 37 of 40
+RHCSA 10 — Firewall-management script. Write /root/fw_managament.sh that takes one argument: "start" runs systemctl start firewalld; "stop" prints "Firewall cannot be stopped. You are in an exam."; anything else prints "Invalid argument. Use start or stop".
+SOLUTION: cat writes a script with a case statement on $1 (start | stop | *), made executable with chmod +x.
+echo '#!/bin/bash' > /root/fw_managament.sh
+echo 'case "$1" in' >> /root/fw_managament.sh
+echo '  start) systemctl start firewalld ;;' >> /root/fw_managament.sh
+echo '  stop) echo "Firewall cannot be stopped. You are in an exam." ;;' >> /root/fw_managament.sh
+echo '  *) echo "Invalid argument. Use start or stop" ;;' >> /root/fw_managament.sh
+echo 'esac' >> /root/fw_managament.sh
+chmod +x /root/fw_managament.sh
+CHECK: file /root/fw_managament.sh; contains /root/fw_managament.sh start; contains /root/fw_managament.sh "Use start or stop"
+EXPLANATION: A case "$1" in ... esac block dispatches on the first positional parameter. Mark the file executable with chmod +x.
+
+Question 38 of 40
+RHCSA 10 — Default values for new users. Set the default password maximum age to 45 days and the first UID used for new users to 2500.
+SOLUTION: sed -i 's/^PASS_MAX_DAYS.*/PASS_MAX_DAYS\t45/' /etc/login.defs
+sed -i 's/^UID_MIN.*/UID_MIN\t\t\t2500/' /etc/login.defs
+grep -E "PASS_MAX_DAYS|UID_MIN" /etc/login.defs
+EXPLANATION: /etc/login.defs holds system-wide account defaults: PASS_MAX_DAYS and UID_MIN. Self-check: sed is not emulated here, so edit /etc/login.defs with nano/vi (nano /etc/login.defs) and verify with grep; practise the sed form on a VM.
+
+Question 39 of 40
+RHCSA 10 — User with aging, home, umask, comment, shell. Create charlotte: password expires 2025-12-31, home /var/ftp, default umask 022, comment "XBank User", shell /sbin/nologin.
+SOLUTION: useradd -d /var/ftp -c "XBank User" -s /sbin/nologin charlotte
+chage -E 2025-12-31 charlotte
+CHECK: home charlotte /var/ftp; shell charlotte /sbin/nologin
+EXPLANATION: -d sets the home directory, -c the comment, -s the shell; chage -E sets the account/password expiry date. (The expiry date and per-user umask are checked on a VM.)
+
+Question 40 of 40
+RHCSA 10 — Recurring job with a systemd timer (self-check). Create /usr/local/bin/log_capture that lists /tmp into /root/log_output/system_logs.trc; a log_capture.service that runs it; and a log_capture.timer that fires every 1 minute, enabled and active.
+SOLUTION: mkdir -p /root/log_output /usr/local/bin
+cat > /usr/local/bin/log_capture <<'EOS'
+#!/bin/bash
+ls /tmp > /root/log_output/system_logs.trc
+EOS
+chmod +x /usr/local/bin/log_capture
+# /etc/systemd/system/log_capture.service
+#   [Unit] Description=Capture /tmp listing
+#   [Service] Type=oneshot ExecStart=/usr/local/bin/log_capture
+# /etc/systemd/system/log_capture.timer
+#   [Unit] Description=Run log_capture every minute
+#   [Timer] OnCalendar=*:0/1  (or OnUnitActiveSec=1min)  Persistent=true
+#   [Install] WantedBy=timers.target
+systemctl daemon-reload
+systemctl enable --now log_capture.timer
+systemctl list-timers
+EXPLANATION: systemd timers are an RHCSA 10 objective but are not emulated in this browser trainer, so this task is self-check: create matching NAME.service and NAME.timer in /etc/systemd/system/, daemon-reload, then enable --now the .timer. Verify with systemctl list-timers and journalctl -u NAME.service. Practise it on a real VM.
