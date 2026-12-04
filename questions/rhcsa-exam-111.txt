@@ -1,0 +1,1057 @@
+Question 1 of 111
+Configure the network settings on your system as follows, so they persist after reboot:
+Hostname: station.domain40.example.com
+IP address: 172.24.40.40/24
+Default gateway: 172.24.40.1
+DNS server: 172.24.40.1
+ANSWER: Replace the connection name with the one shown by nmcli con show.
+hostnamectl set-hostname station.domain40.example.com
+nmcli con show
+nmcli con mod "System eth0" ipv4.method manual ipv4.addresses 172.24.40.40/24 ipv4.gateway 172.24.40.1 ipv4.dns 172.24.40.1
+nmcli con up "System eth0"
+# verify
+hostname; ip a; ip route; cat /etc/resolv.conf
+
+Question 2 of 111
+Create the users harry, natasha and tom.
+harry and natasha must have admin as an additional group.
+tom must have a non-interactive login shell.
+ANSWER: groupadd admin
+useradd -G admin harry
+useradd -G admin natasha
+useradd -s /sbin/nologin tom
+id harry; id natasha; grep tom /etc/passwd
+CHECK: ingroup harry admin; ingroup natasha admin; shell tom /sbin/nologin
+
+Question 3 of 111
+Create the directory /home/admins.
+Group owner: admin.
+Members of the group can read and write; others have no access.
+Files created in the directory must automatically belong to group admin.
+ANSWER: Mode 2770: the setgid bit (2) makes new files inherit the group.
+groupadd admin        # only if it does not exist
+mkdir /home/admins
+chgrp admin /home/admins
+chmod 2770 /home/admins
+ls -ld /home/admins
+CHECK: dir /home/admins; owner /home/admins :admin; perm /home/admins 2770
+
+Question 4 of 111
+Configure a cron job that runs echo hello every day at 14:23.
+ANSWER: crontab -e
+23 14 * * * echo hello
+systemctl enable --now crond
+crontab -l
+CHECK: cron root "23 14 * * *" echo hello
+
+Question 5 of 111
+Find all files owned by user harry and copy them to the directory /opt/dir.
+SETUP: useradd harry
+echo SECRET-HARRY-77 > /home/harry/clue.txt
+chown harry:harry /home/harry/clue.txt
+ANSWER: mkdir -p /opt/dir
+find / -user harry -type f -exec cp -a {} /opt/dir/ \; 2>/dev/null
+ls -l /opt/dir
+CHECK: dir /opt/dir; anyfile /opt/dir SECRET-HARRY-77
+
+Question 6 of 111
+Find all lines containing the string abcde in /etc/testfile and write them to /tmp/testfile, preserving the original order.
+SETUP: echo "line one" > /etc/testfile
+echo "has abcde here" >> /etc/testfile
+echo "last line" >> /etc/testfile
+ANSWER: grep keeps the original line order.
+grep abcde /etc/testfile > /tmp/testfile
+cat /tmp/testfile
+CHECK: file /tmp/testfile; contains /tmp/testfile abcde
+
+Question 7 of 111
+Create a 2 GB swap partition that is activated automatically at boot, without affecting the existing swap.
+ANSWER: Device names (/dev/vdb, partition 2) are examples; check with lsblk.
+fdisk /dev/vdb      # n, p, <number>, <Enter>, +2G, t, 82, w
+partprobe /dev/vdb
+mkswap /dev/vdb2
+blkid /dev/vdb2
+echo "UUID=<uuid-from-blkid> swap swap defaults 0 0" >> /etc/fstab
+swapon -a
+swapon -s; free -m
+
+Question 8 of 111
+Create a user alex with UID 1234 and the password alex111.
+ANSWER: useradd -u 1234 alex
+echo alex111 | passwd --stdin alex
+id alex
+CHECK: uid alex 1234; password alex
+
+Question 9 of 111
+Install and configure an FTP server that allows anonymous download from /var/ftp/pub. Use the existing file server as your yum repository.
+ANSWER: Replace <server> with the file server given in the task.
+cat > /etc/yum.repos.d/local.repo <<EOF
+[local]
+name=local
+baseurl=http://<server>/<path>
+enabled=1
+gpgcheck=0
+EOF
+yum clean all; yum install -y vsftpd
+# anonymous_enable=YES is the default in /etc/vsftpd/vsftpd.conf
+systemctl enable --now vsftpd
+firewall-cmd --permanent --add-service=ftp; firewall-cmd --reload
+ls /var/ftp/pub
+
+Question 10 of 111
+Configure a web server reachable at http://station.domain40.example.com. Download the page from http://<server-ip>/dir/example.html and use it as the site content.
+ANSWER: yum install -y httpd
+wget -O /var/www/html/index.html http://<server-ip>/dir/example.html
+restorecon -Rv /var/www/html
+# make sure the name resolves (DNS or /etc/hosts)
+systemctl enable --now httpd
+firewall-cmd --permanent --add-service=http; firewall-cmd --reload
+curl http://station.domain40.example.com
+
+Question 11 of 111
+Configure your system to authenticate through LDAP.
+User: ldapuser40, password: password.
+Download the CA certificate from http://<server-ip>/dir/ldap.crt.
+Users have no home directory until autofs is configured (task 12).
+ANSWER: RHEL 7 with authconfig (on RHEL 8+ use authselect). The LDAP server address and base DN come from the task; the values below are examples.
+yum install -y sssd authconfig nss-pam-ldapd
+wget -O /etc/openldap/cacerts/ldap.crt http://<server-ip>/dir/ldap.crt
+authconfig --enableldap --enableldapauth --ldapserver=<ldap-server> --ldapbasedn="dc=example,dc=com" --enableldaptls --update
+getent passwd ldapuser40
+id ldapuser40
+
+Question 12 of 111
+Configure autofs so that ldapuser40 gets a home directory automatically on login. The home is NFS-shared from 172.24.40.10:/rhome/ldapuser40. Other LDAP users must also be able to use their home directories.
+ANSWER: The local mount base must match the homeDirectory of the LDAP users (check with getent passwd ldapuser40); /home/guests is typical. The wildcard covers all other LDAP users.
+yum install -y autofs
+echo "/home/guests /etc/auto.guests" >> /etc/auto.master
+echo "* -rw,sync 172.24.40.10:/rhome/&" > /etc/auto.guests
+setsebool -P use_nfs_home_dirs on
+systemctl enable --now autofs
+su - ldapuser40
+
+Question 13 of 111
+Configure your system to synchronize its time with the NTP server 172.24.40.10.
+ANSWER: yum install -y chrony
+# in /etc/chrony.conf: comment out the other server/pool lines and add
+server 172.24.40.10 iburst
+systemctl enable --now chronyd
+systemctl restart chronyd
+chronyc sources -v
+
+Question 14 of 111
+Resize the logical volume vo (already mounted) from 190 MiB to 300 MiB. The final size must be between 280 MiB and 320 MiB.
+ANSWER: -r also grows the file system.
+lvs; df -h /dev/mapper/*vo   # find the VG name and mount point
+lvextend -r -L 300M /dev/<vg>/vo
+df -h; lvs
+
+Question 15 of 111
+Create a volume group with a physical extent size of 16 MiB. Create a logical volume lv of 50 extents, format it as ext4 and mount it persistently at /mnt/data.
+ANSWER: 50 extents x 16 MiB = 800 MiB. Create the partition and PV first if no free PV exists.
+pvcreate /dev/vdb1
+vgcreate -s 16M vg1 /dev/vdb1
+lvcreate -l 50 -n lv vg1
+mkfs.ext4 /dev/vg1/lv
+mkdir /mnt/data
+echo "/dev/vg1/lv /mnt/data ext4 defaults 0 0" >> /etc/fstab
+mount -a; df -h /mnt/data
+
+Question 16 of 111
+Upgrade the kernel to version 2.6.36.7.1. The upgraded kernel must be the default boot kernel, and the old kernel must remain available.
+ANSWER: Use rpm -ivh (install), never -U, so that the old kernel stays. RHEL 6 (GRUB legacy) shown first, RHEL 7+ below.
+rpm -ivh kernel-2.6.36.7.1*.rpm
+# RHEL 6: /boot/grub/grub.conf -> default=0 (new kernel first)
+grep -E "default|title" /boot/grub/grub.conf
+# RHEL 7+
+grub2-mkconfig -o /boot/grub2/grub.cfg
+grub2-set-default 0
+grub2-editenv list
+
+Question 17 of 111
+Create a 512 MB partition with an ext4 file system, mounted persistently at /mnt/data.
+ANSWER: fdisk /dev/vdb      # n, p, <number>, <Enter>, +512M, w
+partprobe /dev/vdb
+mkfs.ext4 /dev/vdb1
+mkdir -p /mnt/data
+blkid /dev/vdb1
+echo "UUID=<uuid-from-blkid> /mnt/data ext4 defaults 0 0" >> /etc/fstab
+mount -a; df -h /mnt/data
+
+Question 18 of 111
+Create a volume group with a physical extent size of 8 MiB. Create a logical volume lvshare of 50 extents, format it as ext4 and mount it persistently at /mnt/data. The resulting size must be between 380 MiB and 400 MiB.
+ANSWER: 50 extents x 8 MiB = 400 MiB, which is inside the required range.
+pvcreate /dev/vdb1
+vgcreate -s 8M vgshare /dev/vdb1
+lvcreate -l 50 -n lvshare vgshare
+mkfs.ext4 /dev/vgshare/lvshare
+mkdir -p /mnt/data
+echo "/dev/vgshare/lvshare /mnt/data ext4 defaults 0 0" >> /etc/fstab
+mount -a; df -h /mnt/data
+
+Question 19 of 111
+Download ftp://192.168.0.254/pub/boot.iso to /root and mount it persistently at /media/cdrom.
+ANSWER: wget ftp://192.168.0.254/pub/boot.iso -O /root/boot.iso
+mkdir -p /media/cdrom
+echo "/root/boot.iso /media/cdrom iso9660 defaults,loop 0 0" >> /etc/fstab
+mount -a; df -h /media/cdrom
+
+Question 20 of 111
+Create a group admin with GID 600.
+ANSWER: groupadd -g 600 admin
+grep admin /etc/group
+CHECK: gid admin 600
+
+Question 21 of 111
+Create a user user1 with UID 601 and the password redhat. The user's login shell must be non-interactive.
+ANSWER: useradd -u 601 -s /sbin/nologin user1
+echo redhat | passwd --stdin user1
+id user1
+CHECK: uid user1 601; shell user1 /sbin/nologin; password user1
+
+Question 22 of 111
+Create the users user2 and user3 with the password redhat. Both must have admin as an additional group.
+SETUP: groupadd admin
+ANSWER: useradd -G admin user2
+useradd -G admin user3
+echo redhat | passwd --stdin user2
+echo redhat | passwd --stdin user3
+id user2; id user3
+CHECK: ingroup user2 admin; ingroup user3 admin; password user2
+
+Question 23 of 111
+Copy /etc/fstab to /var/tmp/admin. User user1 must be able to read and write the file, and user2 must have no permissions on it.
+SETUP: useradd user1
+useradd user2
+ANSWER: An ACL entry for user2 overrides the "others" permissions.
+cp /etc/fstab /var/tmp/admin
+setfacl -m u:user1:rw /var/tmp/admin
+setfacl -m u:user2:--- /var/tmp/admin
+getfacl /var/tmp/admin
+CHECK: file /var/tmp/admin; acl /var/tmp/admin u:user1 rw; acl /var/tmp/admin u:user2 ---
+
+Question 24 of 111
+Configure a cron job that runs echo "file" every day at 14:23.
+ANSWER: crontab -e
+23 14 * * * echo "file"
+crontab -l
+
+Question 25 of 111
+Configure a default software repository on your system. A repository is available at http://server.domain11.example.com/pub/x86_64/Server.
+ANSWER: cat > /etc/yum.repos.d/base.repo <<EOF
+[base]
+name=base
+baseurl=http://server.domain11.example.com/pub/x86_64/Server
+enabled=1
+gpgcheck=0
+EOF
+yum clean all
+yum repolist
+
+Question 26 of 111
+Resize the logical volume vo so that its file system is about 290 MiB, keeping its data intact. Any size from 270 MiB to 320 MiB is acceptable.
+ANSWER: If vo is currently smaller than 290M, extend it. If it is larger (ext4 only; XFS cannot shrink), unmount and shrink the file system first.
+# extend
+lvextend -r -L 290M /dev/<vg>/vo
+# shrink (ext4)
+umount /dev/<vg>/vo
+e2fsck -f /dev/<vg>/vo
+resize2fs /dev/<vg>/vo 290M
+lvreduce -L 290M /dev/<vg>/vo
+mount -a; df -h
+
+Question 27 of 111
+Create the following users and groups:
+Group adminuser.
+Users natasha and harry, both with adminuser as an additional group.
+User sarah with a non-interactive shell, not a member of adminuser.
+The password for natasha, harry and sarah is redhat.
+ANSWER: groupadd adminuser
+useradd -G adminuser natasha
+useradd -G adminuser harry
+useradd -s /sbin/nologin sarah
+for u in natasha harry sarah; do echo redhat | passwd --stdin $u; done
+id natasha; id harry; id sarah
+CHECK: group adminuser; ingroup natasha adminuser; ingroup harry adminuser; shell sarah /sbin/nologin
+
+Question 28 of 111
+Copy /etc/fstab to /var/tmp/fstab and set permissions as follows:
+Owner: root, group: root.
+No user can execute the file.
+natasha can read and write it.
+harry can neither read nor write it.
+All other users (present and future) can read it.
+SETUP: useradd natasha
+useradd harry
+ANSWER: Mode 644 gives root rw, group r, others r and no execute for anyone; the ACLs handle natasha and harry.
+cp /etc/fstab /var/tmp/fstab
+chown root:root /var/tmp/fstab
+chmod 644 /var/tmp/fstab
+setfacl -m u:natasha:rw /var/tmp/fstab
+setfacl -m u:harry:--- /var/tmp/fstab
+getfacl /var/tmp/fstab
+CHECK: file /var/tmp/fstab; owner /var/tmp/fstab root:root; acl /var/tmp/fstab u:natasha rw; acl /var/tmp/fstab u:harry ---
+
+Question 29 of 111
+As user natasha, configure a cron job that runs /bin/echo hiya every day at 14:23 local time.
+SETUP: useradd natasha
+ANSWER: crontab -e -u natasha
+23 14 * * * /bin/echo hiya
+crontab -l -u natasha
+systemctl enable --now crond
+CHECK: cron natasha "23 14 * * *" /bin/echo hiya
+
+Question 30 of 111
+Create the shared directory /home/admins with these properties:
+Group owner: adminuser.
+Members of adminuser can read and write.
+Files created in it automatically get group adminuser.
+ANSWER: groupadd adminuser        # only if it does not exist
+mkdir /home/admins
+chgrp adminuser /home/admins
+chmod 2770 /home/admins
+ls -ld /home/admins
+CHECK: dir /home/admins; owner /home/admins :adminuser; perm /home/admins 2770
+
+Question 31 of 111
+Install the appropriate kernel update from http://server.domain11.example.com/pub/updates. The updated kernel must be the default at boot, and the original kernel must remain available at the boot menu.
+ANSWER: Install with rpm -ivh (never -U) so the old kernel is kept.
+cd /root
+wget -r -np -nd -A 'kernel*.rpm' http://server.domain11.example.com/pub/updates/
+rpm -ivh kernel-*.rpm      # -i, not -U: the old kernel stays
+grub2-mkconfig -o /boot/grub2/grub.cfg
+grub2-set-default 0
+# RHEL 6: set default=0 in /boot/grub/grub.conf
+reboot; uname -r
+
+Question 32 of 111
+Bind your system to the LDAP authentication service on server.domain11.example.com.
+Base DN: dc=example,dc=com.
+LDAP provides both account and authentication information.
+Encrypt the connection with the certificate at http://server.domain11.example.com/pub/EXAMPLE-CA-CERT.
+ldapuser1 (password: password) must be able to log in. No home directory until the autofs task is done.
+ANSWER: Base DN and URLs from the task; commands as in Answer 11.
+yum install -y sssd authconfig nss-pam-ldapd
+wget -O /etc/openldap/cacerts/ldap.crt http://server.domain11.example.com/pub/EXAMPLE-CA-CERT
+authconfig --enableldap --enableldapauth --ldapserver=server.domain11.example.com --ldapbasedn="dc=example,dc=com" --enableldaptls --update
+getent passwd ldapuser1; id <ldapuser>
+
+Question 33 of 111
+Configure the NTP service and synchronize the time with the NTP server classroom.example.com.
+ANSWER: yum install -y chrony
+# in /etc/chrony.conf comment out the other server/pool lines, add:
+server classroom.example.com iburst
+systemctl enable --now chronyd
+systemctl restart chronyd; chronyc sources -v
+
+Question 34 of 111
+Configure autofs for LDAP users' home directories.
+server.domain11.example.com exports the home directories over NFS: /home/guests/ldapuserX.
+Each ldapuserX home must be mounted automatically at /home/guests/ldapuserX on your system.
+Home directories must be writable by their users. ldapuser1's password is password.
+ANSWER: X is the user's number (ldapuser1 etc.). Wildcard form mounts any ldapuser home on demand.
+yum install -y autofs
+echo "/home/guests /etc/auto.guests" >> /etc/auto.master
+echo "* -rw,sync server.domain11.example.com:/home/guests/&" > /etc/auto.guests
+setsebool -P use_nfs_home_dirs on
+systemctl enable --now autofs
+
+Question 35 of 111
+Create a user iar with UID 3400 and the password redhat.
+ANSWER: useradd -u 3400 iar
+echo redhat | passwd --stdin iar
+id iar
+CHECK: uid iar 3400; password iar
+
+Question 36 of 111
+Add an extra 500 MB swap partition that is activated automatically at boot. Do not remove or modify the existing swap.
+ANSWER: fdisk /dev/vdb      # n, p, <number>, <Enter>, +500M, t, 82, w
+partprobe /dev/vdb
+mkswap /dev/vdb2
+echo "UUID=$(blkid -s UUID -o value /dev/vdb2) swap swap defaults 0 0" >> /etc/fstab
+swapon -a; swapon -s
+
+Question 37 of 111
+Find all files owned by user jack and copy them to /root/findresults.
+SETUP: useradd jack
+echo JACKDATA > /home/jack/report.txt
+chown jack:jack /home/jack/report.txt
+ANSWER: mkdir -p /root/findresults
+find / -user jack -type f -exec cp -a {} /root/findresults/ \; 2>/dev/null
+ls -l /root/findresults
+CHECK: dir /root/findresults; anyfile /root/findresults JACKDATA
+
+Question 38 of 111
+Find all lines containing the string seismic in /usr/share/dict/words and copy them, in the original order and without blank lines, to /root/lines.tx. Every line must be an exact copy.
+SETUP: echo aaa > /usr/share/dict/words
+echo "the seismic wave" >> /usr/share/dict/words
+echo bbb >> /usr/share/dict/words
+ANSWER: The task names /root/lines.tx exactly; use that name as written.
+grep seismic /usr/share/dict/words > /root/lines.tx
+cat /root/lines.tx
+CHECK: file /root/lines.tx; contains /root/lines.tx seismic
+
+Question 39 of 111
+Create the backup file /root/backup.tar.bz2 containing /usr/local, compressed with bzip2.
+ANSWER: tar -jcvf /root/backup.tar.bz2 /usr/local
+tar -jtf /root/backup.tar.bz2 | head
+CHECK: file /root/backup.tar.bz2
+
+Question 40 of 111
+Create a logical volume with these properties:
+Name: database, volume group: datastore, size: 50 extents.
+Extent size of the datastore volume group: 16 MiB.
+File system: ext3, mounted automatically at /mnt/database at boot.
+ANSWER: 50 extents x 16 MiB = 800 MiB.
+pvcreate /dev/vdb1
+vgcreate -s 16M datastore /dev/vdb1
+lvcreate -l 50 -n database datastore
+mkfs.ext3 /dev/datastore/database
+mkdir /mnt/database
+echo "/dev/datastore/database /mnt/database ext3 defaults 0 0" >> /etc/fstab
+mount -a; df -h /mnt/database
+
+Question 41 of 111
+Configure the network settings:
+Hostname: dtop5.dn.ws.com
+IP address: 172.28.10.5/4 (as written in the source; /24 is most likely intended)
+Gateway: 172.28.10.1
+DNS: 172.28.10.1
+ANSWER: With a /4 prefix as written, use 172.28.10.5/4; if /24 is intended, use that.
+hostnamectl set-hostname dtop5.dn.ws.com
+nmcli con mod "System eth0" ipv4.method manual ipv4.addresses 172.28.10.5/24 ipv4.gateway 172.28.10.1 ipv4.dns 172.28.10.1
+nmcli con up "System eth0"
+hostname; ip a; ip route
+
+Question 42 of 111
+Create a 2 GB swap partition that is activated automatically at boot, without affecting the original swap.
+ANSWER: Same as Answer 7 with +2G.
+fdisk /dev/vdb      # n, p, <number>, <Enter>, +2G, t, 82, w
+partprobe /dev/vdb
+mkswap /dev/vdb2
+echo "UUID=$(blkid -s UUID -o value /dev/vdb2) swap swap defaults 0 0" >> /etc/fstab
+swapon -a; swapon -s
+
+Question 43 of 111
+Enable IP forwarding (ip_forward) and make it permanent.
+ANSWER: echo "net.ipv4.ip_forward = 1" >> /etc/sysctl.conf
+sysctl -p
+cat /proc/sys/net/ipv4/ip_forward
+
+Question 44 of 111
+Set the kernel boot parameter kmcrl=5 (name as written in the source) and verify it in /proc/cmdline.
+ANSWER: Parameter name as given in the source. RHEL 7 shown; RHEL 6: append it to the kernel line in /boot/grub/grub.conf.
+# add kmcrl=5 inside GRUB_CMDLINE_LINUX="..." in /etc/default/grub
+vi /etc/default/grub
+grub2-mkconfig -o /boot/grub2/grub.cfg
+reboot
+cat /proc/cmdline
+
+Question 45 of 111
+Upgrade the kernel and make the new kernel the default. The kernel is at ftp://server1.domain10.example.com/pub/update/new.kernel.
+ANSWER: cd /root
+wget ftp://server1.domain10.example.com/pub/update/new.kernel
+rpm -ivh new.kernel     # if the file is not an rpm, check with: file new.kernel
+grub2-mkconfig -o /boot/grub2/grub.cfg
+grub2-set-default 0
+# RHEL 6: default=0 in /boot/grub/grub.conf
+reboot; uname -r
+
+Question 46 of 111
+Configure the firewall (iptables). The local network is 172.24.0.0/16 and another network is 172.25.0.0/16. Refuse access to this server from 172.25.0.0/16.
+ANSWER: RHEL 6 (iptables) first, RHEL 7 (firewalld) second.
+iptables -I INPUT -s 172.25.0.0/16 -j REJECT
+service iptables save
+iptables -L -n
+# RHEL 7
+firewall-cmd --permanent --add-rich-rule='rule family=ipv4 source address=172.25.0.0/16 reject'
+firewall-cmd --reload
+
+Question 47 of 111
+A YUM repository is available at http://instructor.example.com/pub/rhel6/dvd. Configure your system to use it.
+ANSWER: cat > /etc/yum.repos.d/rhel6.repo <<EOF
+[rhel6]
+name=rhel6
+baseurl=http://instructor.example.com/pub/rhel6/dvd
+enabled=1
+gpgcheck=0
+EOF
+yum clean all; yum repolist
+
+Question 48 of 111
+Your system is in 192.168.0.0/24. A RHEL 6 machine acts as a router, already configured, with the addresses 192.168.0.254 and 192.168.1.254. Make your system able to ping hosts in 192.168.1.0/24.
+ANSWER: Add a static route to the other network through the router.
+ip route add 192.168.1.0/24 via 192.168.0.254
+# permanent (RHEL 7)
+echo "192.168.1.0/24 via 192.168.0.254" > /etc/sysconfig/network-scripts/route-eth0
+ip route; ping -c3 192.168.1.254
+
+Question 49 of 111
+Create a 100 MB swap partition that is activated automatically at boot.
+ANSWER: fdisk /dev/vdb      # n, p, <number>, <Enter>, +100M, t, 82, w
+partprobe /dev/vdb
+mkswap /dev/vdb2
+echo "UUID=$(blkid -s UUID -o value /dev/vdb2) swap swap defaults 0 0" >> /etc/fstab
+swapon -a; swapon -s
+
+Question 50 of 111
+The networks 192.168.0.0/24 and 192.168.1.0/24 are connected by a server with the addresses 192.168.0.254 and 192.168.1.254. Configure your system and verify it by pinging a host in 192.168.1.0/24.
+ANSWER: Same as Answer 48.
+ip route add 192.168.1.0/24 via 192.168.0.254
+# permanent (RHEL 7)
+echo "192.168.1.0/24 via 192.168.0.254" > /etc/sysconfig/network-scripts/route-eth0
+ip route; ping -c3 192.168.1.254
+
+Question 51 of 111
+The logical volume myvol in volume group vo is mounted and is 400 MB. Reduce it to 200 MB without losing data (200 to 210 MB is acceptable).
+ANSWER: Shrinking works for ext2/3/4; XFS cannot shrink.
+umount <mountpoint>
+e2fsck -f /dev/vo/myvol
+resize2fs /dev/vo/myvol 200M
+lvreduce -L 200M /dev/vo/myvol
+mount /dev/vo/myvol <mountpoint>      # or mount -a
+df -h <mountpoint>; lvs
+
+Question 52 of 111
+The logical volume /dev/test0/testvolume1 is 100 MB. Extend it by 200 MB while it is online.
+ANSWER: Final size 300 MB. For XFS use xfs_growfs <mountpoint> instead of resize2fs.
+lvextend -L +200M /dev/test0/testvolume1
+resize2fs /dev/test0/testvolume1
+lvs; df -h
+
+Question 53 of 111
+/dev/test0/lvtestvolume is mounted on /data and is 2 GB. All disks are already physical volumes of the group, but about 5 GB of unallocated space remains on the hard disk. Increase the logical volume by 5 GB.
+ANSWER: Create a new partition in the free space, add it to the VG, then extend.
+fdisk /dev/vdb      # n, p, <number>, <Enter>, +5G, t, 8e, w
+partprobe /dev/vdb
+pvcreate /dev/vdb3
+vgextend test0 /dev/vdb3
+lvextend -r -L +5G /dev/test0/lvtestvolume
+df -h /data; lvs
+
+Question 54 of 111
+The NIS domain RHCE is served by server1.example.com. The users nisuser2001, nisuser2002 and nisuser2003 exist. Their homes are exported by 192.168.0.254:/rhome/stationx (x is your station number). Configure your system so that NIS users log in and get their home directory mounted automatically.
+ANSWER: RHEL 7 commands. x is your station number. The local mount path is assumed to equal the home path.
+yum install -y ypbind rpcbind autofs yp-tools
+authconfig --enablenis --nisdomain=RHCE --nisserver=server1.example.com --update
+systemctl enable --now rpcbind ypbind
+echo "/rhome/stationx /etc/auto.nis" >> /etc/auto.master
+echo "* -rw,soft,intr 192.168.0.254:/rhome/stationx/&" > /etc/auto.nis
+setsebool -P use_nfs_home_dirs on
+systemctl enable --now autofs
+ypwhich; getent passwd nisuser2001; su - nisuser2001
+
+Question 55 of 111
+Set permissions on /data so that only the owner and the group owner have full access.
+ANSWER: chmod 770 /data
+ls -ld /data
+
+Question 56 of 111
+Make files and directories created in /data automatically belong to the group owner of /data.
+ANSWER: chmod g+s /data      # or chmod 2770 /data
+ls -ld /data
+
+Question 57 of 111
+Your system routes between 192.168.0.0/24 and 192.168.1.0/24 (addresses already assigned). Enable packet forwarding between the networks.
+ANSWER: Same as Answer 43.
+echo "net.ipv4.ip_forward = 1" >> /etc/sysctl.conf
+sysctl -p
+cat /proc/sys/net/ipv4/ip_forward
+
+Question 58 of 111
+Create the user eric and deny interactive login.
+ANSWER: useradd -s /sbin/nologin eric
+grep eric /etc/passwd
+CHECK: shell eric /sbin/nologin
+
+Question 59 of 111
+The directory /data is shared by server1.example.com. Mount the share persistently (the remaining requirement is cut off in the source; /mnt/data is used as the mount point).
+ANSWER: Mount point assumed because the original requirement is cut off.
+showmount -e server1.example.com
+mkdir -p /mnt/data
+echo "server1.example.com:/data /mnt/data nfs defaults 0 0" >> /etc/fstab
+mount -a; df -h /mnt/data
+
+Question 60 of 111
+The logical volume lv1 in vg0 is 100 MB. Extend it to 500 MB without losing data, while it is online.
+ANSWER: lvextend -r -L 500M /dev/vg0/lv1
+df -h; lvs
+
+Question 61 of 111
+Create a 100 MB partition and mount it on /data.
+ANSWER: fdisk /dev/vdb      # n, p, <number>, <Enter>, +100M, w
+partprobe /dev/vdb
+mkfs.ext4 /dev/vdb1
+mkdir -p /data
+echo "UUID=$(blkid -s UUID -o value /dev/vdb1) /data ext4 defaults 0 0" >> /etc/fstab
+mount -a; df -h /data
+
+Question 62 of 111
+You do not know the root password. Reset the root password to redhat and boot into the default runlevel.
+ANSWER: RHEL 6 first, RHEL 7 second.
+# RHEL 6: at the GRUB menu press e, select the kernel line, press e,
+# append the word  single  (or 1), press Enter, then b to boot
+passwd root
+reboot
+# RHEL 7: press e, add rd.break to the linux line, Ctrl+x
+mount -o remount,rw /sysroot
+chroot /sysroot
+passwd root
+touch /.autorelabel
+exit; exit
+
+Question 63 of 111
+Configure a central log server that accepts logs from remote hosts.
+ANSWER: Run on the log server. Clients send with a line like *.* @@<logserver>:514 in their rsyslog.conf.
+# /etc/rsyslog.conf: uncomment these lines
+$ModLoad imudp
+$UDPServerRun 514
+$ModLoad imtcp
+$InputTCPServerRun 514
+systemctl enable --now rsyslog
+systemctl restart rsyslog
+firewall-cmd --permanent --add-port=514/tcp --add-port=514/udp; firewall-cmd --reload
+ss -tulnp | grep 514
+
+Question 64 of 111
+Your system is in 192.168.0.0/24 and the name server is 192.168.0.254. Make server1.example.com resolvable.
+ANSWER: nmcli con mod "System eth0" ipv4.dns 192.168.0.254
+nmcli con up "System eth0"
+cat /etc/resolv.conf
+nslookup server1.example.com; ping -c2 server1.example.com
+
+Question 65 of 111
+The package zsh is on the FTP server 192.168.0.254 (ftp://server1.example.com) in /pub/updates. Install it.
+ANSWER: wget -r -np -nd -A 'zsh*.rpm' ftp://192.168.0.254/pub/updates/
+rpm -ivh zsh-*.rpm
+rpm -q zsh
+
+Question 66 of 111
+Users' home directories should be shared by your system, but showmount -e localhost does not list the shared directory. Fix it so the share is available.
+ANSWER: yum install -y nfs-utils
+echo "/home *(rw,sync)" >> /etc/exports
+systemctl enable --now rpcbind nfs-server
+exportfs -rv
+firewall-cmd --permanent --add-service={nfs,mountd,rpc-bind}; firewall-cmd --reload
+showmount -e localhost
+
+Question 67 of 111
+Add a new 100 MB logical partition and create the directory /data as its mount point.
+ANSWER: A logical partition needs an extended partition: if none exists, create it first (n, e).
+fdisk /dev/vdb      # n, l (logical), <Enter>, +100M, w
+partprobe /dev/vdb
+mkfs.ext4 /dev/vdb5
+mkdir /data
+echo "UUID=$(blkid -s UUID -o value /dev/vdb5) /data ext4 defaults 0 0" >> /etc/fstab
+mount -a; df -h /data
+
+Question 68 of 111
+The domain www.rhce.com has the IP address 192.100.0.2. Configure the Apache web server with SSL for encrypted communication.
+ANSWER: yum install -y httpd mod_ssl
+openssl req -new -x509 -nodes -days 365 -newkey rsa:2048 -subj "/CN=www.rhce.com" -keyout /etc/pki/tls/private/www.rhce.com.key -out /etc/pki/tls/certs/www.rhce.com.crt
+cat > /etc/httpd/conf.d/rhce-ssl.conf <<EOF
+<VirtualHost 192.100.0.2:443>
+  ServerName www.rhce.com
+  DocumentRoot /var/www/html
+  SSLEngine on
+  SSLCertificateFile /etc/pki/tls/certs/www.rhce.com.crt
+  SSLCertificateKeyFile /etc/pki/tls/private/www.rhce.com.key
+</VirtualHost>
+EOF
+systemctl enable --now httpd
+firewall-cmd --permanent --add-service=https; firewall-cmd --reload
+curl -k https://www.rhce.com
+
+Question 69 of 111
+The servers 172.24.254.254 and 172.25.254.254 exist. Your system is in 172.24.0.0/16. Assign yourself the address 172.24.0.x (x is your station number) and make 172.25.254.254 pingable.
+ANSWER: Use your own station number for x (10 is an example). The gateway to the other network is assumed to be 172.24.254.254.
+nmcli con mod "System eth0" ipv4.method manual ipv4.addresses 172.24.0.10/16 ipv4.gateway 172.24.254.254
+nmcli con up "System eth0"
+ping -c3 172.25.254.254
+
+Question 70 of 111
+Make server1.example.com resolvable. The DNS server is 172.24.254.254.
+ANSWER: nmcli con mod "System eth0" ipv4.dns 172.24.254.254
+nmcli con up "System eth0"
+cat /etc/resolv.conf
+nslookup server1.example.com; ping -c2 server1.example.com
+
+Question 71 of 111
+Your system is a router for 172.24.0.0/16 and 172.25.0.0/16. Enable IP forwarding.
+ANSWER: Same as Answer 43.
+echo "net.ipv4.ip_forward = 1" >> /etc/sysctl.conf
+sysctl -p
+cat /proc/sys/net/ipv4/ip_forward
+
+Question 72 of 111
+Make files and directories created in /archive automatically get the group owner of /archive.
+ANSWER: chmod g+s /archive      # or chmod 2770 /archive
+ls -ld /archive
+
+Question 73 of 111
+Set permissions on /archive so that only the owner and the group owner have full access.
+ANSWER: chmod 770 /archive
+ls -ld /archive
+
+Question 74 of 111
+Using the YUM repository http://instructor.example.com/pub/rhel6/dvd (NFS: instructor.example.com:/var/ftp/pub/rhel6/dvd, LDAP CA: http://instructor.example.com/pub/EXAMPLE-CA-CERT), install the package dialog.
+ANSWER: cat > /etc/yum.repos.d/rhel6.repo <<EOF
+[rhel6]
+name=rhel6
+baseurl=http://instructor.example.com/pub/rhel6/dvd
+enabled=1
+gpgcheck=0
+EOF
+yum clean all
+yum install -y dialog
+rpm -q dialog
+
+Question 75 of 111
+SELinux must run in enforcing mode.
+ANSWER: setenforce 1
+sed -i 's/^SELINUX=.*/SELINUX=enforcing/' /etc/selinux/config
+getenforce
+CHECK: selinux enforcing
+
+Question 76 of 111
+The firewall must be enabled and running.
+ANSWER: RHEL 7 shown; RHEL 6: service iptables start; chkconfig iptables on.
+systemctl enable --now firewalld
+firewall-cmd --state
+
+Question 77 of 111
+Mount the ISO image /root/examine.iso on /mnt/iso, persistently across reboots.
+ANSWER: mkdir -p /mnt/iso
+echo "/root/examine.iso /mnt/iso iso9660 defaults,loop 0 0" >> /etc/fstab
+mount -a; df -h /mnt/iso
+
+Question 78 of 111
+Configure an NFS server and share a directory over NFS (no directory is named in the source; /public is used as an example).
+ANSWER: Directory name is an example; the task does not name one.
+yum install -y nfs-utils
+mkdir /public
+echo "/public *(ro,sync)" >> /etc/exports
+systemctl enable --now rpcbind nfs-server
+exportfs -rv
+firewall-cmd --permanent --add-service={nfs,mountd,rpc-bind}; firewall-cmd --reload
+showmount -e localhost
+
+Question 79 of 111
+Find all files or directories of size 10k under /etc and copy them to /tmp/findfiles. Also find all files or directories owned by Lucy and copy them to /tmp/findfiles.
+ANSWER: cp -a also copies directories.
+mkdir -p /tmp/findfiles
+find /etc -size 10k -exec cp -a {} /tmp/findfiles/ \; 2>/dev/null
+find / -user Lucy -exec cp -a {} /tmp/findfiles/ \; 2>/dev/null
+ls -l /tmp/findfiles
+
+Question 80 of 111
+The logical volume common in volume group VGSRV is 128 MB and mounted at /common. Extend it to 190 MB without data loss (the allowed range in the source reads "160-160", a typo).
+ANSWER: lvextend -r -L 190M /dev/VGSRV/common
+df -h /common; lvs
+
+Question 81 of 111
+The logical volume shrink in volume group VGSRV is 320 MB and mounted at /shrink. Reduce it to 220 MB without data loss (200 to 260 MB is acceptable).
+ANSWER: ext3/ext4 only; XFS cannot be shrunk.
+umount /shrink
+e2fsck -f /dev/VGSRV/shrink
+resize2fs /dev/VGSRV/shrink 220M
+lvreduce -L 220M /dev/VGSRV/shrink
+mount /dev/VGSRV/shrink /shrink      # or mount -a
+df -h /shrink; lvs
+
+Question 82 of 111
+Create a 600 MB swap space that is activated automatically at boot.
+ANSWER: fdisk /dev/vdb      # n, p, <number>, <Enter>, +600M, t, 82, w
+partprobe /dev/vdb
+mkswap /dev/vdb2
+echo "UUID=$(blkid -s UUID -o value /dev/vdb2) swap swap defaults 0 0" >> /etc/fstab
+swapon -a; swapon -s
+
+Question 83 of 111
+Create the following group and users:
+Group admin.
+Users mary and alice, both with admin as an additional group.
+User bobby with a non-interactive shell, not in admin.
+The password of mary, alice and bobby is password.
+ANSWER: groupadd admin
+useradd -G admin mary
+useradd -G admin alice
+useradd -s /sbin/nologin bobby
+for u in mary alice bobby; do echo password | passwd --stdin $u; done
+id mary; id alice; id bobby
+CHECK: group admin; ingroup mary admin; ingroup alice admin; shell bobby /sbin/nologin
+
+Question 84 of 111
+Create the directory /common/admin:
+Group owner: admin.
+Members of admin have read, write and execute; others have no access.
+New files and directories inherit the group admin.
+ANSWER: groupadd admin     # only if missing
+mkdir -p /common/admin
+chgrp admin /common/admin
+chmod 2770 /common/admin
+ls -ld /common/admin
+CHECK: dir /common/admin; owner /common/admin :admin; perm /common/admin 2770
+
+Question 85 of 111
+Update the kernel from ftp://instructor.example.com/pub/updates. The new kernel must be the default after reboot and the original kernel must remain available.
+ANSWER: cd /root
+wget -r -np -nd -A 'kernel*.rpm' ftp://instructor.example.com/pub/updates/
+rpm -ivh kernel-*.rpm      # -i, not -U: the old kernel stays
+grub2-mkconfig -o /boot/grub2/grub.cfg
+grub2-set-default 0
+# RHEL 6: set default=0 in /boot/grub/grub.conf
+reboot; uname -r
+
+Question 86 of 111
+As user mary, configure a cron job that runs echo "Hello World." every day at 14:23 local time.
+ANSWER: crontab -e -u mary
+23 14 * * * echo "Hello World."
+crontab -l -u mary
+
+Question 87 of 111
+User authentication is provided by the LDAP domain on 192.168.0.254. ldapuserX (X is your host number) must be able to log in; the home directory is not mounted until autofs is configured. All LDAP users have the password password.
+ANSWER: The base DN and CA certificate are not given in the task; the values from Questions 32 and 74 are used.
+yum install -y sssd authconfig nss-pam-ldapd
+wget -O /etc/openldap/cacerts/ldap.crt http://instructor.example.com/pub/EXAMPLE-CA-CERT
+authconfig --enableldap --enableldapauth --ldapserver=192.168.0.254 --ldapbasedn="dc=example,dc=com" --enableldaptls --update
+getent passwd ldapuserX; id <ldapuser>
+
+Question 88 of 111
+Configure autofs for LDAP users' homes:
+instructor.example.com (192.168.0.254) exports /home/guests/ldapuserX over NFS (X is your host number).
+The home must be mounted automatically at /home/guests/ldapuserX and be writable by its user.
+You may log in as ldapuser1 to ldapuser99, but only your own user's home is mounted (host server1.example.com gets ldapuser1).
+ANSWER: Replace 1 with your host number (server1 gives ldapuser1). Only one entry, so only your own user's home is mounted.
+yum install -y autofs
+echo "/home/guests /etc/auto.guests" >> /etc/auto.master
+echo "ldapuser1 -rw,sync instructor.example.com:/home/guests/ldapuser1" > /etc/auto.guests
+setsebool -P use_nfs_home_dirs on
+systemctl enable --now autofs
+
+Question 89 of 111
+Copy /etc/fstab to /var/tmp and set permissions:
+Owner root, group root.
+mary: read and write. alice: read and execute.
+Create user bob with UID 1000: read and write.
+All other users: read.
+ANSWER: The source writes /var/TMP; the standard directory is /var/tmp.
+cp /etc/fstab /var/tmp/fstab
+chown root:root /var/tmp/fstab
+chmod 644 /var/tmp/fstab
+useradd -u 1000 bob
+setfacl -m u:mary:rw /var/tmp/fstab
+setfacl -m u:alice:rx /var/tmp/fstab
+setfacl -m u:bob:rw /var/tmp/fstab
+getfacl /var/tmp/fstab
+
+Question 90 of 111
+Configure the NTP service on your system.
+ANSWER: No server is named; <ntp-server> is the server from the task.
+yum install -y chrony
+# in /etc/chrony.conf comment out the other server/pool lines, add:
+server <ntp-server> iburst
+systemctl enable --now chronyd
+systemctl restart chronyd; chronyc sources -v
+
+Question 91 of 111
+Configure an FTP service that allows anonymous login and download, and keeps running after reboot.
+ANSWER: Same as Answer 9.
+yum install -y vsftpd
+systemctl enable --now vsftpd
+firewall-cmd --permanent --add-service=ftp; firewall-cmd --reload
+# anonymous_enable=YES (default) in /etc/vsftpd/vsftpd.conf
+curl ftp://localhost/pub/
+
+Question 92 of 111
+Configure a web server using the page http://instructor.example.com/pub/serverX.html. The service must keep running after reboot.
+ANSWER: Replace X with your station number.
+yum install -y httpd
+wget -O /var/www/html/index.html http://instructor.example.com/pub/serverX.html
+restorecon -Rv /var/www/html
+systemctl enable --now httpd
+firewall-cmd --permanent --add-service=http; firewall-cmd --reload
+curl http://localhost
+
+Question 93 of 111
+Create a volume group of 500 MB with a 16 MiB extent size. Create a logical volume lv0 of 20 extents, format it ext3 and mount it automatically at /data.
+ANSWER: 20 extents x 16 MiB = 320 MiB, inside the 500 MB group. The mount point data is taken as /data.
+fdisk /dev/vdb      # n, p, <number>, <Enter>, +500M, t, 8e, w
+partprobe /dev/vdb
+pvcreate /dev/vdb1
+vgcreate -s 16M vg0 /dev/vdb1
+lvcreate -l 20 -n lv0 vg0
+mkfs.ext3 /dev/vg0/lv0
+mkdir /data
+echo "/dev/vg0/lv0 /data ext3 defaults 0 0" >> /etc/fstab
+mount -a; df -h /data
+
+Question 94 of 111
+Download ftp://instructor.example.com/pub/testfile, find all lines containing abcde and write them to /mnt/answer in the original order (the source writes [abcde] and /MNT/answer).
+ANSWER: Treated as the plain string abcde (as in Question 6). The source's /MNT/answer is taken as /mnt/answer.
+wget -O /root/testfile ftp://instructor.example.com/pub/testfile
+grep abcde /root/testfile > /mnt/answer
+cat /mnt/answer
+
+Question 95 of 111
+SELinux must be in enforcing mode.
+ANSWER: Same as Answer 75.
+setenforce 1
+sed -i 's/^SELINUX=.*/SELINUX=enforcing/' /etc/selinux/config
+getenforce
+CHECK: selinux enforcing
+
+Question 96 of 111
+A YUM repository is available at http://server.domain11.example.com/pub/x86_64/Server. Configure it as the default repository.
+ANSWER: Same as Answer 25.
+cat > /etc/yum.repos.d/base.repo <<EOF
+[base]
+name=base
+baseurl=http://server.domain11.example.com/pub/x86_64/Server
+enabled=1
+gpgcheck=0
+EOF
+yum clean all; yum repolist
+
+Question 97 of 111
+Resize the logical volume vo and its file system to 290 MB, keeping the contents intact. Any size from 260 MB to 320 MiB is acceptable.
+ANSWER: Same as Answer 26.
+lvextend -r -L 290M /dev/<vg>/vo
+# if vo is larger than 290M (ext3/ext4 only): umount, e2fsck -f, resize2fs <lv> 290M, lvreduce -L 290M <lv>, mount
+
+Question 98 of 111
+Create the group adminuser; users natasha and harry with adminuser as an additional group; user sarah with no interactive shell and not in adminuser. All three have the password redhat.
+ANSWER: Same as Answer 27.
+groupadd adminuser
+useradd -G adminuser natasha
+useradd -G adminuser harry
+useradd -s /sbin/nologin sarah
+for u in natasha harry sarah; do echo redhat | passwd --stdin $u; done
+CHECK: group adminuser; ingroup natasha adminuser; ingroup harry adminuser; shell sarah /sbin/nologin
+
+Question 99 of 111
+Copy /etc/fstab to /var/tmp/fstab and set: owner root, group root, not executable by anyone, natasha can read and write, harry can neither read nor write, all other users (current and future) can read.
+SETUP: useradd natasha
+useradd harry
+ANSWER: Same as Answer 28.
+cp /etc/fstab /var/tmp/fstab
+chown root:root /var/tmp/fstab; chmod 644 /var/tmp/fstab
+setfacl -m u:natasha:rw /var/tmp/fstab
+setfacl -m u:harry:--- /var/tmp/fstab
+getfacl /var/tmp/fstab
+CHECK: file /var/tmp/fstab; acl /var/tmp/fstab u:natasha rw; acl /var/tmp/fstab u:harry ---
+
+Question 100 of 111
+Create a cron job for user natasha that runs /bin/echo hiya at 14:23.
+SETUP: useradd natasha
+ANSWER: Same as Answer 29.
+crontab -e -u natasha
+23 14 * * * /bin/echo hiya
+crontab -l -u natasha
+CHECK: cron natasha "23 14 * * *" /bin/echo hiya
+
+Question 101 of 111
+Create the collaborative directory /home/admins:
+Group owner: adminuser.
+Readable, writable and accessible by adminuser members, no access for others.
+Files created in it automatically get group adminuser.
+ANSWER: Same as Answer 30.
+groupadd adminuser     # only if missing
+mkdir /home/admins
+chgrp adminuser /home/admins
+chmod 2770 /home/admins
+CHECK: dir /home/admins; owner /home/admins :adminuser; perm /home/admins 2770
+
+Question 102 of 111
+Install the appropriate kernel update from http://server.domain11.example.com/pub/updates. The updated kernel must be the default after reboot; the original kernel must stay available and bootable.
+ANSWER: Same as Answer 31.
+cd /root
+wget -r -np -nd -A 'kernel*.rpm' http://server.domain11.example.com/pub/updates/
+rpm -ivh kernel-*.rpm      # -i, not -U: the old kernel stays
+grub2-mkconfig -o /boot/grub2/grub.cfg
+grub2-set-default 0
+# RHEL 6: set default=0 in /boot/grub/grub.conf
+reboot; uname -r
+
+Question 103 of 111
+Bind your system to the LDAP service on ldap.example.com:
+Base DN: dc=domain11,dc=example,dc=com.
+LDAP provides account and authentication information.
+Encrypt with the certificate at http://host.domain11.example.com/pub/domain11.crt.
+ldapuser11 (password: password) must be able to log in; no home directory until the autofs task.
+ANSWER: As Answer 11, with the values from the task.
+yum install -y sssd authconfig nss-pam-ldapd
+wget -O /etc/openldap/cacerts/ldap.crt http://host.domain11.example.com/pub/domain11.crt
+authconfig --enableldap --enableldapauth --ldapserver=ldap.example.com --ldapbasedn="dc=domain11,dc=example,dc=com" --enableldaptls --update
+getent passwd ldapuser11; id <ldapuser>
+
+Question 104 of 111
+Configure your system as an NTP client of server.domain11.example.com.
+ANSWER: yum install -y chrony
+# in /etc/chrony.conf comment out the other server/pool lines, add:
+server server.domain11.example.com iburst
+systemctl enable --now chronyd
+systemctl restart chronyd; chronyc sources -v
+
+Question 105 of 111
+Configure autofs to automount LDAP users' homes:
+host.domain11.example.com exports the homes over NFS.
+ldapuser11's home is host.domain11.example.com:/rhome/ldapuser11 and must be mounted locally at /rhome/ldapuser11.
+Homes must be writable by their users. ldapuser11's password is password.
+ANSWER: The wildcard covers every LDAP user, including ldapuser11.
+yum install -y autofs
+echo "/rhome /etc/auto.rhome" >> /etc/auto.master
+echo "* -rw,sync host.domain11.example.com:/rhome/&" > /etc/auto.rhome
+setsebool -P use_nfs_home_dirs on
+systemctl enable --now autofs
+
+Question 106 of 111
+Create a user alex with UID 3400 and the password redhat.
+ANSWER: useradd -u 3400 alex
+echo redhat | passwd --stdin alex
+id alex
+CHECK: uid alex 3400; password alex
+
+Question 107 of 111
+Add an additional 754 MB swap partition that is activated at boot. Do not remove or alter existing swap partitions.
+ANSWER: fdisk /dev/vdb      # n, p, <number>, <Enter>, +754M, t, 82, w
+partprobe /dev/vdb
+mkswap /dev/vdb2
+echo "UUID=$(blkid -s UUID -o value /dev/vdb2) swap swap defaults 0 0" >> /etc/fstab
+swapon -a; swapon -s
+
+Question 108 of 111
+Find all files owned by user ira and copy them to /root/findresults.
+SETUP: useradd ira
+echo IRADATA > /home/ira/note.txt
+chown ira:ira /home/ira/note.txt
+ANSWER: mkdir -p /root/findresults
+find / -user ira -type f -exec cp -a {} /root/findresults/ \; 2>/dev/null
+ls -l /root/findresults
+CHECK: dir /root/findresults; anyfile /root/findresults IRADATA
+
+Question 109 of 111
+Find all lines in /usr/share/dict/words that contain the string seismic and copy them, in original order, to /root/wordlist. No empty lines; lines must be exact copies.
+SETUP: echo xx > /usr/share/dict/words
+echo "big seismic event" >> /usr/share/dict/words
+echo yy >> /usr/share/dict/words
+ANSWER: grep seismic /usr/share/dict/words > /root/wordlist
+cat /root/wordlist
+CHECK: file /root/wordlist; contains /root/wordlist seismic
+
+Question 110 of 111
+Create the backup file /root/backup.tar.bz2 with the contents of /usr/local, compressed with bzip2.
+ANSWER: tar -jcvf /root/backup.tar.bz2 /usr/local
+tar -jtf /root/backup.tar.bz2 | head
+CHECK: file /root/backup.tar.bz2
+
+Question 111 of 111
+Create a logical volume database in volume group datastore of 50 extents, with an extent size of 16 MB. Format it ext3 and mount it automatically at /mnt/database at boot.
+ANSWER: Same as Answer 40.
+pvcreate /dev/vdb1
+vgcreate -s 16M datastore /dev/vdb1
+lvcreate -l 50 -n database datastore
+mkfs.ext3 /dev/datastore/database
+mkdir /mnt/database
+echo "/dev/datastore/database /mnt/database ext3 defaults 0 0" >> /etc/fstab
+mount -a
