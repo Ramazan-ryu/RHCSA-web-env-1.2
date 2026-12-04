@@ -1,0 +1,281 @@
+Question 1 of 30
+Configure your host name, IP address, gateway and DNS.
+Host name: station.domain40.example.com
+IP Address: 172.24.40.40/24
+Gateway: 172.24.40.1
+DNS: 172.24.40.1
+SOLUTION: hostnamectl set-hostname station.domain40.example.com
+nmcli connection show
+nmcli connection modify "System eth0" ipv4.method manual ipv4.addresses 172.24.40.40/24 ipv4.gateway 172.24.40.1 ipv4.dns 172.24.40.1
+nmcli connection up "System eth0"
+CHECK: hostname station.domain40.example.com
+EXPLANATION: В симуляторе проверяется только имя хоста. Сеть через nmcli отрабатывайте на VM (имя подключения смотрите в nmcli connection show).
+
+Question 2 of 30
+Add 3 users: harry, natasha, tom.
+The additional group of the two users harry and natasha is the admin group. The user tom's login shell should be non-interactive.
+SOLUTION: groupadd admin
+useradd -G admin harry
+useradd -G admin natasha
+useradd -s /sbin/nologin tom
+CHECK: ingroup harry admin; ingroup natasha admin; shell tom /sbin/nologin; notingroup tom admin
+
+Question 3 of 30
+Create a directory under /home named admins. Its group must be the admin group. Group members can read and write, other users are not allowed to access it. Files created inside must also belong to the admin group.
+SETUP: groupadd admin
+SOLUTION: mkdir /home/admins
+chgrp admin /home/admins
+chmod 2770 /home/admins
+CHECK: dir /home/admins; owner /home/admins :admin; perm /home/admins 2770
+EXPLANATION: 2 = setgid (новые файлы наследуют группу каталога), 770 = rwx для владельца и группы, ничего для остальных.
+
+Question 4 of 30
+Configure a task: run the command "echo hello" at 14:23 every day.
+SOLUTION: crontab -e
+23 14 * * * echo hello
+CHECK: cron root "23 14 * * *" echo hello
+EXPLANATION: Формат строки: минута час день месяц день_недели команда.
+
+Question 5 of 30
+Find the files owned by harry and copy them to the directory /opt/dir.
+SETUP: useradd harry; touch /tmp/harry.txt /var/tmp/harry.log; chown harry /tmp/harry.txt /var/tmp/harry.log
+SOLUTION: mkdir -p /opt/dir
+find / -user harry -type f -exec cp -a {} /opt/dir/ \;
+CHECK: file /opt/dir/harry.txt; file /opt/dir/harry.log
+
+Question 6 of 30
+Find the lines that contain "abcde" in the file /etc/testfile and write them to /tmp/testfile, keeping the same order as in /etc/testfile.
+SETUP: echo -e "line abcde one\nnothing here\nsecond abcde line\nlast line" > /etc/testfile
+SOLUTION: grep abcde /etc/testfile > /tmp/testfile
+CHECK: contains /tmp/testfile line abcde one; contains /tmp/testfile second abcde line; notcontains /tmp/testfile nothing here
+
+Question 7 of 30
+Create a 2G swap partition which is activated automatically at boot. It must not affect the original swap partition.
+SOLUTION: lsblk
+fdisk /dev/vdb        (n → p → Enter → Enter → +2G → t → 82 → w)
+partprobe
+mkswap /dev/vdb1
+blkid /dev/vdb1       → в /etc/fstab:  UUID=...  swap  swap  defaults  0 0
+swapon -a
+swapon -s
+EXPLANATION: Диски и разделы — только на VM.
+
+Question 8 of 30
+Create a user named alex with user ID 1234 and password alex111.
+SOLUTION: useradd -u 1234 alex
+echo alex111 | passwd --stdin alex
+CHECK: user alex; uid alex 1234; password alex
+
+Question 9 of 30
+Install an FTP server and allow anonymous download from /var/ftp/pub. (You need to configure yum to point to the existing file server first.)
+SOLUTION: vim /etc/yum.repos.d/base.repo
+[base]
+name=base
+baseurl=http://server.example.com/repo
+enabled=1
+gpgcheck=0
+dnf install -y vsftpd
+vim /etc/vsftpd/vsftpd.conf      → anonymous_enable=YES
+systemctl enable --now vsftpd
+firewall-cmd --permanent --add-service=ftp
+firewall-cmd --reload
+CHECK: anyfile /etc/yum.repos.d baseurl; pkg vsftpd; contains /etc/vsftpd/vsftpd.conf anonymous_enable=YES; enabled vsftpd; active vsftpd; fw ftp
+EXPLANATION: В симуляторе подойдёт любой baseurl. Без репозитория dnf выдаст ошибку, как на реальной системе.
+
+Question 10 of 30
+Configure an HTTP server that can be accessed through http://station.domain40.example.com. Download the page from http://ip/dir/example.html and publish it as the start page.
+SETUP: echo -e "[base]\nname=base\nbaseurl=http://server.example.com/repo\nenabled=1\ngpgcheck=0" > /etc/yum.repos.d/base.repo
+SOLUTION: dnf install -y httpd
+wget -O /var/www/html/index.html http://ip/dir/example.html
+systemctl enable --now httpd
+firewall-cmd --permanent --add-service=http
+firewall-cmd --reload
+CHECK: pkg httpd; file /var/www/html/index.html; enabled httpd; active httpd; fw http
+EXPLANATION: wget в симуляторе не работает (нет сети). Создайте /var/www/html/index.html через nano.
+
+Question 11 of 30
+Configure your host to authenticate accounts via LDAP. User ldapuser40 must be able to log in with the password "password". The certificate can be downloaded from http://ip/dir/ldap.crt. The user has no home directory until autofs is configured (next question).
+SOLUTION: dnf install -y sssd sssd-ldap oddjob-mkhomedir
+wget -O /etc/openldap/certs/ldap.crt http://ip/dir/ldap.crt
+vim /etc/sssd/sssd.conf   (ldap_uri, ldap_search_base, ldap_tls_cacert=/etc/openldap/certs/ldap.crt)
+chmod 600 /etc/sssd/sssd.conf
+authselect select sssd --force
+systemctl enable --now sssd
+getent passwd ldapuser40
+EXPLANATION: Нужен настоящий LDAP-сервер. Отрабатывается только на стенде/VM.
+
+Question 12 of 30
+Configure autofs so that after login ldapuser40 gets the home directory shared as /rhome/ldapuser40 from 172.24.40.10. Other LDAP users must also get their home directories.
+SETUP: echo -e "[base]\nname=base\nbaseurl=http://server.example.com/repo\nenabled=1\ngpgcheck=0" > /etc/yum.repos.d/base.repo
+SOLUTION: dnf install -y autofs
+vim /etc/auto.master      → /rhome   /etc/auto.ldap
+vim /etc/auto.ldap        → *   -rw,sync   172.24.40.10:/rhome/&
+systemctl enable --now autofs
+CHECK: pkg autofs; contains /etc/auto.master /rhome; anyfile /etc 172.24.40.10:/rhome/; enabled autofs; active autofs
+
+Question 13 of 30
+Configure the system to synchronize time with 172.24.40.10.
+SOLUTION: vim /etc/chrony.conf     → server 172.24.40.10 iburst   (строку pool закомментировать)
+systemctl restart chronyd
+systemctl enable chronyd
+chronyc sources -v
+CHECK: contains /etc/chrony.conf server 172.24.40.10; enabled chronyd; active chronyd
+
+Question 14 of 30
+Change the size of the logical volume vo from 190M to 300M. The acceptable range is 280M–320M. (The logical volume is already mounted.)
+SOLUTION: lvs
+vgs                      (есть ли свободное место)
+lvextend -r -L 300M /dev/<vg>/vo
+df -h
+EXPLANATION: LVM — только на VM. Ключ -r сразу расширяет файловую систему.
+
+Question 15 of 30
+Create a volume group with 16M physical extents. Create a logical volume "lv" of 50 extents in it, format it as ext4 and mount it automatically under /mnt/data.
+SOLUTION: pvcreate /dev/vdb1
+vgcreate -s 16M vg0 /dev/vdb1
+lvcreate -l 50 -n lv vg0
+mkfs.ext4 /dev/vg0/lv
+mkdir /mnt/data
+echo "/dev/vg0/lv /mnt/data ext4 defaults 0 0" >> /etc/fstab
+mount -a
+EXPLANATION: Только на VM.
+
+Question 16 of 30
+Upgrade the kernel to the provided version, make the new kernel the default one, and keep the old kernel available.
+SOLUTION: dnf install -y kernel      (или rpm -ivh kernel-*.rpm — не rpm -U!)
+grubby --default-kernel
+grubby --set-default /boot/vmlinuz-<новая версия>
+EXPLANATION: Только на VM. install, а не update/upgrade через rpm -U, чтобы старое ядро осталось.
+
+Question 17 of 30
+Create a 512M partition, format it as ext4 and mount it automatically under /mnt/data at boot.
+SOLUTION: fdisk /dev/vdb      (n → p → +512M → w)
+partprobe
+mkfs.ext4 /dev/vdb2
+mkdir -p /mnt/data
+blkid /dev/vdb2     → в /etc/fstab:  UUID=...  /mnt/data  ext4  defaults  0 0
+mount -a
+EXPLANATION: Только на VM.
+
+Question 18 of 30
+Create a volume group with 8M extents. Create a logical volume lvshare of 50 extents, format as ext4 and mount automatically under /mnt/data. The size should be between 380M and 400M.
+SOLUTION: pvcreate /dev/vdb1
+vgcreate -s 8M vg1 /dev/vdb1
+lvcreate -l 50 -n lvshare vg1
+mkfs.ext4 /dev/vg1/lvshare
+mkdir -p /mnt/data
+echo "/dev/vg1/lvshare /mnt/data ext4 defaults 0 0" >> /etc/fstab
+mount -a
+EXPLANATION: Только на VM. 50 × 8M = 400M.
+
+Question 19 of 30
+Download ftp://192.168.0.254/pub/boot.iso to /root and mount it automatically under /media/cdrom at boot.
+SOLUTION: wget -P /root ftp://192.168.0.254/pub/boot.iso
+mkdir -p /media/cdrom
+echo "/root/boot.iso /media/cdrom iso9660 loop,defaults 0 0" >> /etc/fstab
+mount -a
+EXPLANATION: Только на VM.
+
+Question 20 of 30
+Add the group admin with gid=600.
+SOLUTION: groupadd -g 600 admin
+CHECK: group admin; gid admin 600
+
+Question 21 of 30
+Add user user1 with uid=601 and password redhat. The user's login shell should be non-interactive.
+SOLUTION: useradd -u 601 -s /sbin/nologin user1
+echo redhat | passwd --stdin user1
+CHECK: user user1; uid user1 601; shell user1 /sbin/nologin; password user1
+
+Question 22 of 30
+Add users user2 and user3. Their additional group is admin. Password: redhat.
+SETUP: groupadd -g 600 admin
+SOLUTION: useradd -G admin user2
+useradd -G admin user3
+echo redhat | passwd --stdin user2
+echo redhat | passwd --stdin user3
+CHECK: ingroup user2 admin; ingroup user3 admin; password user2; password user3
+
+Question 23 of 30
+Copy /etc/fstab to /var/tmp and name it admin. user1 can read, write and modify it, while user2 has no permissions.
+SETUP: useradd user1; useradd user2
+SOLUTION: cp /etc/fstab /var/tmp/admin
+setfacl -m u:user1:rw- /var/tmp/admin
+setfacl -m u:user2:--- /var/tmp/admin
+getfacl /var/tmp/admin
+CHECK: file /var/tmp/admin; acl /var/tmp/admin u:user1 rw-; acl /var/tmp/admin u:user2 ---
+
+Question 24 of 30
+Configure a task: run the command echo "file" at 14:23 every day.
+SOLUTION: crontab -e
+23 14 * * * echo "file"
+CHECK: cron root "23 14 * * *" echo
+
+Question 25 of 30
+Configure a default software repository for your system. The repository is available at http://server.domain11.example.com/pub/x86_64/Server.
+SOLUTION: vim /etc/yum.repos.d/local.repo
+[local]
+name=local
+baseurl=http://server.domain11.example.com/pub/x86_64/Server
+enabled=1
+gpgcheck=0
+(или: dnf config-manager --add-repo http://server.domain11.example.com/pub/x86_64/Server)
+dnf repolist
+CHECK: anyfile /etc/yum.repos.d server.domain11.example.com/pub/x86_64/Server
+
+Question 26 of 30
+Adjust the size of the logical volume vo so that its file system is 290M. Keep the data intact. A size between 270M and 320M is acceptable.
+SOLUTION: lvs
+lvresize -r -L 290M /dev/<vg>/vo
+df -h
+EXPLANATION: Только на VM.
+
+Question 27 of 30
+Create the following user, group and group membership:
+- group adminuser
+- user natasha with adminuser as a supplementary group
+- user harry with adminuser as a supplementary group
+- user sarah without access to an interactive shell, not a member of adminuser
+The password of natasha, harry and sarah is redhat.
+SOLUTION: groupadd adminuser
+useradd -G adminuser natasha
+useradd -G adminuser harry
+useradd -s /sbin/nologin sarah
+echo redhat | passwd --stdin natasha
+echo redhat | passwd --stdin harry
+echo redhat | passwd --stdin sarah
+CHECK: group adminuser; ingroup natasha adminuser; ingroup harry adminuser; shell sarah /sbin/nologin; notingroup sarah adminuser; password natasha; password harry; password sarah
+
+Question 28 of 30
+Copy /etc/fstab to /var/tmp/fstab and configure its permissions:
+- the owner is root, the group is root
+- the file cannot be executed by anyone
+- natasha can read and write it
+- harry can neither read nor write it
+- all other users (present and future) can read it
+SETUP: useradd natasha; useradd harry
+SOLUTION: cp /etc/fstab /var/tmp/fstab
+chown root:root /var/tmp/fstab
+chmod a-x /var/tmp/fstab
+setfacl -m u:natasha:rw- /var/tmp/fstab
+setfacl -m u:harry:--- /var/tmp/fstab
+getfacl /var/tmp/fstab
+CHECK: owner /var/tmp/fstab root:root; noexec /var/tmp/fstab; othersread /var/tmp/fstab; acl /var/tmp/fstab u:natasha rw-; acl /var/tmp/fstab u:harry ---
+
+Question 29 of 30
+User natasha must have a cron job that runs /bin/echo hiya every day at 14:23 local time.
+SETUP: useradd natasha
+SOLUTION: crontab -e -u natasha
+23 14 * * * /bin/echo hiya
+CHECK: cron natasha "23 14 * * *" echo hiya
+
+Question 30 of 30
+Create a shared directory /home/admins:
+- it belongs to group adminuser
+- members of adminuser can read and write in it
+- files created inside automatically get group adminuser
+SETUP: groupadd adminuser
+SOLUTION: mkdir /home/admins
+chgrp adminuser /home/admins
+chmod 2770 /home/admins
+CHECK: dir /home/admins; owner /home/admins :adminuser; perm /home/admins 2770

@@ -1,0 +1,1353 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Linux-тренажёр по вопросам</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;700&family=Red+Hat+Mono:wght@400;600&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: focused, practical exam-prep workstation
+   IDEA: a lab console next to the task sheet, like the real practical exam
+   PICTURE: the live terminal itself, large, under the current task
+   COLOUR/TYPE: white sheet, near-black console, one sharp red; Red Hat Display/Text/Mono
+   LAYOUT: top bar with progress; question list left; task card + terminal right; stacks under 900px */
+:root{color-scheme:light dark;--bg:light-dark(#f3f3f1,#121314);--card:light-dark(#fff,#1c1d20);--ink:light-dark(#151515,#ececec);--mute:light-dark(#5f6166,#a2a5ab);--line:light-dark(#dddcd8,#2e3034);--red:light-dark(#c8102e,#ff5a5f);--redbg:light-dark(#fdecee,#3a1a1d);--ok:light-dark(#1c7c43,#4fd189);--okbg:light-dark(#e7f5ec,#15301f);--soft:light-dark(#f0efec,#26282c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+button,select,input,textarea{font:inherit;color:inherit}
+.btn{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:600;white-space:nowrap}
+.btn:hover{border-color:var(--mute)}.btn.primary{background:var(--red);border-color:var(--red);color:#fff}.btn.ghost{background:transparent}
+:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding:10px max(3vw,14px)}
+.brand{display:flex;align-items:center;gap:10px;margin-right:auto}
+.mark{width:30px;height:30px;border-radius:6px;background:var(--red);display:grid;place-items:center;color:#fff;font:600 15px "Red Hat Mono",monospace}
+.brand h1{font:700 20px/1.1 "Red Hat Display",sans-serif;margin:0}.brand small{display:block;color:var(--mute);font-size:13px}
+.prog{display:flex;flex-direction:column;gap:4px;width:min(320px,100%)}
+.bar{height:8px;border-radius:4px;background:var(--soft);display:flex;overflow:hidden}.bar i{display:block;height:100%}.bar .o{background:var(--ok)}.bar .b{background:var(--red)}
+.prog span{font-size:13px;color:var(--mute)}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+select{min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--card);padding:0 10px;font-size:16px}
+</style>
+<header class="top">
+  <div class="brand"><div class="mark">$_</div><div><h1>Linux-тренажёр</h1><small>вопросы + терминал в браузере</small></div></div>
+  <div class="prog"><div class="bar"><i class="o" id="barOk"></i><i class="b" id="barBad"></i></div><span id="progTxt"></span></div>
+  <div class="acts">
+    <select id="mode" aria-label="Режим">
+      <option value="order">По порядку</option><option value="random">Вперемешку</option><option value="new">Только новые</option><option value="wrong">Только ошибки</option>
+    </select>
+    <button class="btn primary" id="btnImport">Загрузить вопросы</button>
+  </div>
+</header>
+
+<style>
+.wrap{display:grid;grid-template-columns:290px minmax(0,1fr);gap:20px;max-width:1440px;margin:0 auto;padding:20px max(3vw,14px) 40px}
+.side details{background:var(--card);border:1px solid var(--line);border-radius:12px;position:sticky;top:84px}
+.side summary{cursor:pointer;padding:12px 14px;font-weight:600;list-style:none;display:flex;justify-content:space-between}
+.side summary::-webkit-details-marker{display:none}
+.side input{width:calc(100% - 20px);margin:0 10px 8px;min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 10px;font-size:16px}
+#list{list-style:none;margin:0;padding:0 6px 8px;max-height:calc(100vh - 210px);overflow:auto}
+#list button{width:100%;display:grid;grid-template-columns:34px minmax(0,1fr) 10px;align-items:center;gap:6px;text-align:left;border:0;background:none;padding:7px 8px;border-radius:7px;cursor:pointer;font-size:14px}
+#list button:hover{background:var(--soft)}#list button.cur{background:var(--redbg)}
+#list b{font:600 13px "Red Hat Mono",monospace;color:var(--mute)}#list span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#list i{width:9px;height:9px;border-radius:50%;background:var(--line)}#list .ok i{background:var(--ok)}#list .bad i{background:var(--red)}
+.work{display:flex;flex-direction:column;gap:16px}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.side details{position:static}#list{max-height:40vh}}
+</style>
+<main class="wrap">
+  <aside class="side"><details id="listBox" open><summary>Вопросы <span id="cnt"></span></summary><input id="search" type="search" placeholder="Поиск по тексту"><ol id="list"></ol></details></aside>
+  <section class="work">
+<style>
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:clamp(16px,2.4vw,26px)}
+.chead{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:12px}
+.num{font:700 22px/1.1 "Red Hat Display",sans-serif}.num small{font:500 14px "Red Hat Text",sans-serif;color:var(--mute)}
+.tag{font-size:13px;padding:3px 10px;border-radius:99px;background:var(--soft);color:var(--mute)}
+.tag.ok{background:var(--okbg);color:var(--ok)}.tag.bad{background:var(--redbg);color:var(--red)}
+.qtext{white-space:pre-wrap;font-size:17px;max-width:75ch;margin:0 0 16px}
+.hint{font-size:14px;color:var(--mute);margin:0 0 14px}
+.hint code,.res code{font-family:"Red Hat Mono",monospace;background:var(--soft);padding:1px 5px;border-radius:4px}
+.opts{display:grid;gap:8px;margin:0 0 16px;max-width:75ch}
+.opt{display:grid;grid-template-columns:32px minmax(0,1fr);gap:10px;align-items:start;text-align:left;padding:10px 12px;min-height:44px;border:1px solid var(--line);border-radius:9px;background:var(--card);cursor:pointer}
+.opt b{font-family:"Red Hat Mono",monospace;color:var(--mute)}.opt:hover{border-color:var(--mute)}
+.opt.sel{border-color:var(--ink);background:var(--soft)}.opt.right{border-color:var(--ok);background:var(--okbg)}.opt.wrong{border-color:var(--red);background:var(--redbg)}
+.opt:disabled{cursor:default}
+.cacts,.nav{display:flex;flex-wrap:wrap;gap:8px}.nav{justify-content:space-between;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.res{margin-top:14px}.res ul{list-style:none;padding:0;margin:0;display:grid;gap:4px}
+.res li{display:flex;gap:8px;font-size:15px}.res li.y::before{content:"✓";color:var(--ok);font-weight:700}.res li.n::before{content:"✗";color:var(--red);font-weight:700}
+.verdict{font-weight:700;margin:0 0 6px}.verdict.ok{color:var(--ok)}.verdict.bad{color:var(--red)}
+.sol{background:var(--soft);border-radius:8px;padding:12px 14px;font:14px/1.5 "Red Hat Mono",monospace;white-space:pre-wrap;overflow-x:auto;margin:10px 0 0}
+.empty{text-align:center;padding:30px 10px;color:var(--mute)}
+</style>
+    <article class="card" id="card"></article>
+<style>
+.term{background:#0f1012;color:#e4e4e4;border-radius:12px;overflow:hidden;border:1px solid #26282c}
+.tbar{display:flex;align-items:center;gap:10px;padding:6px 8px 6px 14px;background:#1b1c1f;font:13px "Red Hat Mono",monospace;color:#9ea1a6}
+.tbar .dots{display:flex;gap:6px}.tbar .dots i{width:10px;height:10px;border-radius:50%;background:#3a3c40}.tbar .dots i:first-child{background:#c8102e}
+.tbar span{margin-right:auto}.tkey{display:none;min-width:44px;font-family:"Red Hat Mono",monospace}@media (pointer:coarse){.tkey{display:inline-block}}
+.tbtn{min-height:34px;padding:0 10px;border-radius:6px;border:1px solid #34363b;background:#232428;color:#d7d7d7;cursor:pointer;font:13px "Red Hat Text",sans-serif}
+.tout{height:clamp(320px,56vh,560px);overflow:auto;padding:12px 14px;font:14px/1.45 "Red Hat Mono",monospace;cursor:text}
+.ln{white-space:pre-wrap;word-break:break-word;min-height:1.45em}.ln.cmd{color:#fff}.ln.err{color:#ff8b8b}.ln.info{color:#8fb8ff}.ln.warn{color:#f5c66b}
+.tline{display:flex;gap:0;align-items:baseline}.tline span{white-space:pre;color:#7ee2a8}
+#tin{flex:1;background:transparent;border:0;outline:0;color:#fff;font:16px "Red Hat Mono",monospace;padding:0;caret-color:#ff5a5f}
+@media(min-width:601px){#tin{font-size:14px}}
+</style>
+    <div class="term">
+      <div class="tbar"><div class="dots"><i></i><i></i><i></i></div><span>root@server1 — bash</span><button class="tbtn tkey" data-key="Tab">Tab</button><button class="tbtn tkey" data-key="ArrowUp">↑</button><button class="tbtn tkey" data-key="ArrowDown">↓</button><button class="tbtn" id="btnReset">Сбросить среду</button></div>
+      <div class="tout" id="tout"><div id="lines"></div><label class="tline"><span id="prompt"></span><input id="tin" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Командная строка"></label></div>
+    </div>
+  </section>
+</main>
+
+<style>
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;padding:16px;z-index:20}
+.modal[hidden]{display:none}
+.mbox{background:var(--card);border-radius:14px;width:min(860px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:clamp(16px,3vw,28px);display:flex;flex-direction:column;gap:12px}
+.mbox h2{font:700 24px/1.1 "Red Hat Display",sans-serif;margin:0}
+.mbox textarea{width:100%;min-height:260px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:10px;font:14px/1.45 "Red Hat Mono",monospace;resize:vertical}
+.mbox .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.mbox details{font-size:14px;color:var(--mute)}.mbox details pre{background:var(--soft);padding:10px;border-radius:8px;overflow-x:auto;font:13px/1.45 "Red Hat Mono",monospace;color:var(--ink)}
+.mbox summary{cursor:pointer;font-weight:600;color:var(--ink)}
+#parseInfo{font-size:14px;color:var(--mute)}
+.edbox textarea{background:#0f1012;color:#e8e8e8;min-height:320px}
+</style>
+<div class="modal" id="imp" hidden>
+  <div class="mbox" role="dialog" aria-label="Загрузка вопросов">
+    <h2>Загрузить вопросы</h2>
+    <p style="margin:0;color:var(--mute)">Вставьте текст с вопросами или выберите файл (.txt, .md, .json). Вопросы и прогресс хранятся только в этом браузере.</p>
+    <div class="row"><input type="file" id="file" accept=".txt,.md,.json,text/plain,application/json"></div>
+    <textarea id="impText" placeholder="1. Создайте каталог /data/web&#10;ANSWER: mkdir -p /data/web&#10;CHECK: dir /data/web"></textarea>
+    <div id="parseInfo">Распознано: 0</div>
+    <details><summary>Формат вопросов</summary>
+<pre>Каждый вопрос начинается с номера («1.», «12)»), «Question 5:» или «###».
+Между вопросами можно ставить пустую строку или ---.
+
+ТЕСТОВЫЙ ВОПРОС
+12. Какой файл хранит группы?
+A) /etc/group
+B) /etc/groups
+Answer: A                (или A, C — если ответов несколько;
+                          можно пометить вариант звёздочкой: A) /etc/group *)
+Explanation: пояснение (необязательно)
+
+ПРАКТИЧЕСКОЕ ЗАДАНИЕ (решается в терминале)
+13. Создайте пользователя alice с UID 2001 в группе devops
+SETUP: groupadd devops        ← команды, выполняемые до задания
+ANSWER: useradd -u 2001 -G devops alice
+CHECK: user alice; uid alice 2001; ingroup alice devops
+
+Проверки CHECK (через «;»):
+dir P · file P · exists P · nofile P · link P ЦЕЛЬ · perm P 2770
+owner P user:group (или :group) · contains P текст · notcontains P текст
+user U · nouser U · group G · nogroup G · uid U 2001 · gid G 5000
+ingroup U G · notingroup U G · shell U /sbin/nologin · home U /home/u · locked U
+
+Без CHECK задание тоже работает: решаете в терминале, смотрите
+решение и сами отмечаете «Справился / Ошибся».
+
+JSON: [{"question":"…","options":["…","…"],"answer":"B",
+        "solution":"…","check":"dir /x","setup":"…"}]</pre></details>
+    <div class="row">
+      <button class="btn primary" id="impReplace">Заменить все вопросы</button>
+      <button class="btn" id="impAdd">Добавить к текущим</button>
+      <button class="btn ghost" id="impSample">Вернуть примеры</button>
+      <button class="btn ghost" id="impProg">Сбросить прогресс</button>
+      <button class="btn ghost" id="impClose" style="margin-left:auto">Закрыть</button>
+    </div>
+  </div>
+</div>
+<div class="modal" id="ed" hidden>
+  <div class="mbox edbox" role="dialog" aria-label="Редактор">
+    <h2 id="edTitle">nano</h2>
+    <textarea id="edText" spellcheck="false"></textarea>
+    <div class="row"><button class="btn primary" id="edSave">Сохранить и выйти (Ctrl+S)</button><button class="btn" id="edCancel">Выйти без сохранения (Esc)</button></div>
+  </div>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+/* ================= virtual system ================= */
+let svc,pkgs,fw,fs,users,groups,cwd='/root',oldpwd='/root',lastCode=0,hostName='server1.example.com';
+const hist=[];let hpos=0;
+const now=()=>Date.now();
+const mkd=(m=0o755,u=0,g=0)=>({t:'d',m,u,g,c:{},mt:now()});
+const mkf=(d='',m=0o644,u=0,g=0)=>({t:'f',m,u,g,d,mt:now()});
+const dirname=p=>{const i=p.lastIndexOf('/');return i<=0?'/':p.slice(0,i)};
+const basename=p=>p.split('/').filter(Boolean).pop()||'/';
+const userBy=x=>users.find(u=>u.n===String(x))||users.find(u=>String(u.uid)===String(x));
+const groupBy=x=>groups.find(g=>g.n===String(x))||groups.find(g=>String(g.gid)===String(x));
+const uname=id=>(users.find(u=>u.uid===id)||{n:String(id)}).n;
+const gname=id=>(groups.find(g=>g.gid===id)||{n:String(id)}).n;
+function fail(msg,code=1){const e=new Error(msg);e.sh=1;e.code=code;throw e}
+function norm(p,base){p=String(p);
+  if(p==='~'||p.startsWith('~/'))p='/root'+p.slice(1);
+  else{const m=/^~([\w.-]+)(.*)$/.exec(p);if(m){const u=users.find(z=>z.n===m[1]);if(u)p=u.home+m[2]}}
+  const parts=(p.startsWith('/')?p:(base||cwd)+'/'+p).split('/');const out=[];
+  for(const x of parts){if(!x||x==='.')continue;if(x==='..')out.pop();else out.push(x)}
+  return '/'+out.join('/')}
+function lookup(abs,follow=true,depth=0){const parts=abs.split('/').filter(Boolean);let n=fs,cur='';
+  for(let i=0;i<parts.length;i++){if(!n||n.t!=='d')return null;const ch=n.c[parts[i]];cur+='/'+parts[i];if(!ch)return null;
+    const last=i===parts.length-1;
+    if(ch.t==='l'&&(!last||follow)){if(depth>10)return null;const tg=norm(ch.to,dirname(cur));const rest=parts.slice(i+1).join('/');return lookup(rest?tg+'/'+rest:tg,follow,depth+1)}
+    n=ch}
+  return n}
+function put(abs,node){const p=lookup(dirname(abs));if(!p||p.t!=='d')return false;p.c[basename(abs)]=node;return true}
+function unlink(abs){const p=lookup(dirname(abs));if(p&&p.c)delete p.c[basename(abs)]}
+const GEN={
+  passwd:()=>users.map(u=>`${u.n}:x:${u.uid}:${u.gid}:${u.c||''}:${u.home}:${u.sh}`).join('\n')+'\n',
+  group:()=>groups.map(g=>`${g.n}:x:${g.gid}:${g.m.join(',')}`).join('\n')+'\n',
+  shadow:()=>users.map(u=>`${u.n}:${u.pw||'!!'}:20061:0:${u.max??99999}:7:::`).join('\n')+'\n',
+  hostname:()=>hostName+'\n'};
+function content(n){return n.gen?GEN[n.gen]():(n.d||'')}
+const WORDS='apple\nbanana\ncherry\nenrich\nkitchen\nlinux\nmichigan\nostrich\npenguin\nrich\nrichard\nricher\nsandwich\nserver\nswitch\nterminal\nwhich\nwindow\nzebra\n';
+function resetEnv(){
+  users=[{n:'root',uid:0,gid:0,home:'/root',sh:'/bin/bash',pw:'$6$x'},{n:'bin',uid:1,gid:1,home:'/bin',sh:'/sbin/nologin'},{n:'daemon',uid:2,gid:2,home:'/sbin',sh:'/sbin/nologin'},{n:'nobody',uid:65534,gid:65534,home:'/',sh:'/sbin/nologin'}];
+  groups=[{n:'root',gid:0,m:[]},{n:'bin',gid:1,m:[]},{n:'daemon',gid:2,m:[]},{n:'wheel',gid:10,m:[]},{n:'users',gid:100,m:[]},{n:'nobody',gid:65534,m:[]}];
+  hostName='server1.example.com';fs=mkd();
+  for(const p of ['bin','boot','dev','etc','etc/skel','etc/ssh','home','mnt','opt','proc','root','run','srv','tmp','usr','usr/bin','usr/sbin','usr/share','usr/share/dict','usr/share/doc','var','var/log','var/tmp','var/spool','var/spool/mail'])put('/'+p,mkd());
+  fs.c.root.m=0o550;fs.c.tmp.m=0o1777;fs.c.var.c.tmp.m=0o1777;
+  put('/dev/null',{t:'f',m:0o666,u:0,g:0,d:'',mt:now()});
+  put('/etc/passwd',{t:'f',m:0o644,u:0,g:0,gen:'passwd',mt:now()});
+  put('/etc/group',{t:'f',m:0o644,u:0,g:0,gen:'group',mt:now()});
+  put('/etc/shadow',{t:'f',m:0o000,u:0,g:0,gen:'shadow',mt:now()});
+  put('/etc/hostname',{t:'f',m:0o644,u:0,g:0,gen:'hostname',mt:now()});
+  put('/etc/hosts',mkf('127.0.0.1   localhost localhost.localdomain\n::1         localhost localhost.localdomain\n192.168.10.10 server1.example.com server1\n'));
+  put('/etc/redhat-release',mkf('Red Hat Enterprise Linux release 9.4 (Plow)\n'));
+  put('/etc/os-release',mkf('NAME="Red Hat Enterprise Linux"\nVERSION="9.4 (Plow)"\nID="rhel"\nVERSION_ID="9.4"\n'));
+  put('/etc/fstab',mkf('/dev/mapper/rhel-root   /       xfs     defaults        0 0\nUUID=7c1a-boot          /boot   xfs     defaults        0 0\n/dev/mapper/rhel-swap   none    swap    defaults        0 0\n'));
+  put('/etc/shells',mkf('/bin/sh\n/bin/bash\n/usr/bin/sh\n/usr/bin/bash\n'));
+  put('/etc/login.defs',mkf('PASS_MAX_DAYS\t99999\nPASS_MIN_DAYS\t0\nPASS_WARN_AGE\t7\nUID_MIN\t\t1000\nGID_MIN\t\t1000\nCREATE_HOME\tyes\nUMASK\t\t022\n'));
+  put('/etc/skel/.bashrc',mkf('# .bashrc\n'));put('/etc/skel/.bash_profile',mkf('# .bash_profile\n'));
+  put('/root/.bashrc',mkf('# .bashrc\nalias rm=\'rm -i\'\n'));put('/root/anaconda-ks.cfg',mkf('#version=RHEL9\nlang en_US.UTF-8\n',0o600));
+  put('/usr/share/dict/words',mkf(WORDS));
+  put('/var/log/messages',mkf('Dec  4 09:12:01 server1 systemd[1]: Started Session 1 of User root.\nDec  4 09:13:44 server1 sshd[1201]: Accepted password for root from 192.168.10.1\nDec  4 09:20:10 server1 kernel: XFS (dm-0): Ending clean mount\n',0o600));
+  put('/etc/yum.repos.d',mkd());put('/var/spool/cron',mkd(0o700));
+  put('/etc/chrony.conf',mkf('# Use public servers from the pool.ntp.org project.\npool 2.rhel.pool.ntp.org iburst\ndriftfile /var/lib/chrony/drift\nmakestep 1.0 3\nrtcsync\n'));
+  svc={sshd:{en:1,act:1,d:'OpenSSH server daemon'},chronyd:{en:1,act:1,d:'NTP client/server'},crond:{en:1,act:1,d:'Command Scheduler'},firewalld:{en:1,act:1,d:'firewalld - dynamic firewall daemon'},NetworkManager:{en:1,act:1,d:'Network Manager'}};
+  pkgs=new Set(['bash','coreutils','openssh-server','chrony','cronie','firewalld','NetworkManager','vim-minimal','acl','dnf','sudo']);
+  fw={perm:new Set(['ssh','dhcpv6-client','cockpit']),rt:new Set(['ssh','dhcpv6-client','cockpit']),pp:new Set(),rp:new Set()};
+  for(const k of Object.keys(C))if(!BUILTIN.includes(k))put('/usr/bin/'+k,mkf('',0o755));
+  cwd='/root';oldpwd='/root';lastCode=0}
+
+/* ---------- shell parsing ---------- */
+function envVar(k){return ({HOME:'/root',USER:'root',LOGNAME:'root',PWD:cwd,OLDPWD:oldpwd,HOSTNAME:hostName,SHELL:'/bin/bash',PATH:'/usr/local/bin:/usr/bin:/usr/sbin','?':'\u0001'})[k]??''}
+const VAR=/^\$(\{?)([A-Za-z_][A-Za-z0-9_]*|\?)\}?/;
+function tokenize(s){const out=[];let w='',q=null,has=false,quoted=false;
+  const push=()=>{if(w||has)out.push({w,q:quoted});w='';has=false;quoted=false};
+  for(let i=0;i<s.length;i++){const c=s[i];
+    if(q){if(c===q){q=null;continue}
+      if(q==='"'&&c==='\\'&&'"\\$`'.includes(s[i+1]||'')){w+=s[++i];continue}
+      if(q==='"'&&c==='$'){const m=VAR.exec(s.slice(i));if(m){w+=envVar(m[2]);i+=m[0].length-1;continue}}
+      w+=c;continue}
+    if(c==="'"||c==='"'){q=c;has=true;quoted=true;continue}
+    if(c==='\\'){if(i+1<s.length){w+=s[++i];has=true;quoted=true}continue}
+    if(c==='#'&&!w&&!has)break;
+    if(c===' '||c==='\t'){push();continue}
+    if(c==='$'){const m=VAR.exec(s.slice(i));if(m){w+=envVar(m[2]);has=true;i+=m[0].length-1;continue}}
+    if(c==='2'&&!w&&!has&&s[i+1]==='>'){push();if(s.slice(i+2,i+4)==='&1'){out.push({op:'2>&1'});i+=3}else if(s[i+2]==='>'){out.push({op:'2>>'});i+=2}else{out.push({op:'2>'});i+=1}continue}
+    const two=s.slice(i,i+2);
+    if(['&&','||','>>','&>'].includes(two)){push();out.push({op:two});i++;continue}
+    if(';|><'.includes(c)){push();out.push({op:c});continue}
+    w+=c}
+  if(q)return null;push();return out}
+function globRe(p,fl){let r='';for(let i=0;i<p.length;i++){const c=p[i];
+  if(c==='*')r+='.*';else if(c==='?')r+='.';else if(c==='['){const j=p.indexOf(']',i+1);if(j>i){let cls=p.slice(i+1,j);if(cls[0]==='!')cls='^'+cls.slice(1);r+='['+cls.replace(/\\/g,'\\\\')+']';i=j}else r+='\\['}
+  else r+=c.replace(/[.+^${}()|\\\]]/g,'\\$&')}
+  return new RegExp('^'+r+'$',fl)}
+function expandGlob(t){if(t.q||!/[*?[]/.test(t.w))return [t.w];
+  const i=t.w.lastIndexOf('/');const pre=i>=0?t.w.slice(0,i+1):'';const pat=t.w.slice(i+1);
+  if(/[*?[]/.test(pre))return [t.w];
+  const d=lookup(norm(pre||'.'));if(!d||d.t!=='d')return [t.w];
+  const re=globRe(pat);const r=Object.keys(d.c).filter(n=>re.test(n)&&(pat.startsWith('.')||!n.startsWith('.'))).sort();
+  return r.length?r.map(n=>pre+n):[t.w]}
+
+/* ---------- output ---------- */
+let sink=null;const linesEl=$('#lines'),tout=$('#tout');
+function print(text,cls){if(sink!==null){sink+=text;return}
+  const d=document.createElement('div');d.className='ln'+(cls?' '+cls:'');d.textContent=String(text).replace(/\n$/,'');linesEl.append(d);
+  while(linesEl.childNodes.length>1500)linesEl.firstChild.remove();
+  tout.scrollTop=tout.scrollHeight}
+function writeFile(abs,data,append){if(abs==='/dev/null')return;const n=lookup(abs);
+  if(n){if(n.t==='d')fail(`bash: ${abs}: Is a directory`);if(n.gen){n.d=content(n);delete n.gen}n.d=append?(n.d||'')+data:data;n.mt=now();return}
+  const p=lookup(dirname(abs));if(!p||p.t!=='d')fail(`bash: ${abs}: No such file or directory`);p.c[basename(abs)]=mkf(data)}
+
+function runLine(line){const toks=tokenize(line);
+  if(toks===null){print('bash: unexpected EOF while looking for matching quote','err');lastCode=2;return}
+  const items=[];let cur=[],conn=null;
+  for(const t of toks){if(t.op===';'||t.op==='&&'||t.op==='||'){items.push({conn,toks:cur});cur=[];conn=t.op}else cur.push(t)}
+  items.push({conn,toks:cur});let code=lastCode;
+  for(const it of items){if(!it.toks.length)continue;if(it.conn==='&&'&&code!==0)continue;if(it.conn==='||'&&code===0)continue;
+    try{code=runPipeline(it.toks)}catch(e){if(e&&e.sh){print(e.message,'err');code=e.code||1}else{print('Внутренняя ошибка симулятора: '+e.message,'err');code=1}}
+    lastCode=code}}
+function runPipeline(toks){
+  const cmds=[[]];for(const t of toks){if(t.op==='|')cmds.push([]);else cmds[cmds.length-1].push(t)}
+  let input='',code=0;
+  for(let ci=0;ci<cmds.length;ci++){const words=[],r={},tk=cmds[ci];
+    for(let i=0;i<tk.length;i++){const t=tk[i];
+      if(t.op){if(t.op==='2>&1'){r.merge=1;continue}const nx=tk[++i];if(!nx||nx.op){print("bash: syntax error near unexpected token `newline'",'err');return 2}
+        if(t.op==='>'||t.op==='>>')r.out={p:nx.w,a:t.op==='>>'};else if(t.op==='2>'||t.op==='2>>')r.err={p:nx.w,a:t.op==='2>>'};else if(t.op==='&>'){r.out={p:nx.w};r.merge=1}else if(t.op==='<')r.inp=nx.w;continue}
+      words.push(...expandGlob(t).map(z=>z.replace(/\u0001/g,String(lastCode))))}
+    const x={in:ci?input:'',out:'',errs:'',o(s){s=String(s);this.out+=s.endsWith('\n')?s:s+'\n'},raw(s){this.out+=s},e(s){this.errs+=s+'\n'}};
+    if(r.inp!==undefined){const n=lookup(norm(r.inp));if(!n||n.t!=='f'){print(`bash: ${r.inp}: No such file or directory`,'err');code=1;input='';continue}x.in=content(n)}
+    code=exec(words,x);
+    if(r.merge){x.out+=x.errs;x.errs=''}
+    if(x.errs){if(r.err){try{writeFile(norm(r.err.p),x.errs,r.err.a)}catch(e){print(e.message,'err')}}else print(x.errs,'err')}
+    if(r.out){try{writeFile(norm(r.out.p),x.out,r.out.a)}catch(e){print(e.message,'err');code=1}input=''}
+    else if(ci===cmds.length-1){if(x.out)print(x.out)}else input=x.out}
+  return code}
+function exec(argv,x){if(!argv.length)return 0;const [name,...args]=argv;
+  if(name==='sudo')return exec(args,x);
+  if(args.includes('--help')&&MAN[name]){x.o(helpText(name));return 0}
+  const fn=C[name];
+  if(fn){try{const r=fn(args,x);return r==null?0:r}catch(e){if(e&&e.sh){x.e(e.message);return e.code||1}throw e}}
+  if(NOEMU.includes(name)){x.e(`${name}: эта команда есть в RHEL, но браузерный симулятор её не эмулирует.\nОтработайте её на реальной VM (RHEL / Rocky / AlmaLinux).`);return 127}
+  x.e(`bash: ${name}: command not found`);return 127}
+
+/* ---------- helpers ---------- */
+function opts(args,withVal=''){const f={},rest=[];let stop=false;
+  for(let i=0;i<args.length;i++){const a=args[i];
+    if(stop||a==='-'||!a.startsWith('-')||a.length===1){rest.push(a);continue}
+    if(a==='--'){stop=true;continue}
+    if(a.startsWith('--')){const k=a.slice(2).split('=');f[k[0]]=k.length>1?k.slice(1).join('='):true;continue}
+    for(let j=1;j<a.length;j++){const ch=a[j];if(withVal.includes(ch)){f[ch]=a.slice(j+1)||args[++i];break}f[ch]=true}}
+  return {f,rest}}
+function applyMode(spec,cur,isDir){
+  if(/^[0-7]{1,4}$/.test(spec)){let v=parseInt(spec,8);if(spec.length<=3&&isDir)v|=cur&0o6000;return v}
+  let m=cur;
+  for(const cl of spec.split(',')){const r=/^([ugoa]*)([+=-])([rwxXst]*)$/.exec(cl);if(!r)return null;
+    let who=r[1]||'a';if(who.includes('a'))who='ugo';
+    const U=who.includes('u'),G=who.includes('g'),O=who.includes('o');let b=0;
+    for(const ch of r[3]){
+      if(ch==='r')b|=(U?0o400:0)|(G?0o40:0)|(O?0o4:0);
+      if(ch==='w')b|=(U?0o200:0)|(G?0o20:0)|(O?0o2:0);
+      if(ch==='x'||(ch==='X'&&(isDir||cur&0o111)))b|=(U?0o100:0)|(G?0o10:0)|(O?0o1:0);
+      if(ch==='s')b|=(U?0o4000:0)|(G?0o2000:0);
+      if(ch==='t')b|=0o1000}
+    const mask=(U?0o4700:0)|(G?0o2070:0)|(O?0o1007:0);
+    if(r[2]==='+')m|=b;else if(r[2]==='-')m&=~b;else m=(m&~mask)|b}
+  return m}
+function modeStr(n){const m=n.m;const a=[n.t==='d'?'d':n.t==='l'?'l':'-'];const r='rwxrwxrwx';
+  for(let i=0;i<9;i++)a.push(m&(1<<(8-i))?r[i]:'-');
+  if(m&0o4000)a[3]=a[3]==='x'?'s':'S';if(m&0o2000)a[6]=a[6]==='x'?'s':'S';if(m&0o1000)a[9]=a[9]==='x'?'t':'T';
+  return a.join('')+(n.acl&&Object.keys(n.acl).length?'+':'.')}
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const p2=v=>String(v).padStart(2,'0');
+const fdate=t=>{const d=new Date(t);return `${MON[d.getMonth()]} ${String(d.getDate()).padStart(2)} ${p2(d.getHours())}:${p2(d.getMinutes())}`};
+const sizeOf=n=>n.t==='d'?4096:n.t==='l'?n.to.length:content(n).length;
+const human=b=>b<1024?String(b):b<1048576?(b/1024).toFixed(1).replace(/\.0$/,'')+'K':(b/1048576).toFixed(1)+'M';
+function longRows(items,h){
+  const rows=items.map(([nm,n])=>[modeStr(n),String(n.t==='d'?2+Object.values(n.c).filter(c=>c.t==='d').length:1),uname(n.u),gname(n.g),h?human(sizeOf(n)):String(sizeOf(n)),fdate(n.mt),nm+(n.t==='l'?' -> '+n.to:'')]);
+  const w=[1,2,3,4].map(i=>Math.max(0,...rows.map(r=>r[i].length)));
+  return rows.map(r=>`${r[0]} ${r[1].padStart(w[0])} ${r[2].padEnd(w[1])} ${r[3].padEnd(w[2])} ${r[4].padStart(w[3])} ${r[5]} ${r[6]}`).join('\n')}
+function walk(n,fn){fn(n);if(n.t==='d')for(const k in n.c){const c=n.c[k];if(c.t!=='l')walk(c,fn)}}
+function clone(n,keep){let c;
+  if(n.t==='d'){c={...n,c:{}};for(const k in n.c)c.c[k]=clone(n.c[k],keep)}else{c={...n};if(n.gen){c.d=content(n);delete c.gen}}
+  if(n.acl)c.acl={...n.acl};if(!keep){c.u=0;c.g=0;c.mt=now();delete c.acl;delete c.aclg}return c}
+const splitLines=t=>{const l=t.split('\n');if(l[l.length-1]==='')l.pop();return l};
+const join=l=>l.map(s=>s+'\n').join('');
+function readArg(p,cmd){if(p==='-')return null;const n=lookup(norm(p));if(!n)fail(`${cmd}: ${p}: No such file or directory`);if(n.t==='d')fail(`${cmd}: ${p}: Is a directory`);return content(n)}
+function nOpt(a){let n='10';const rest=[];for(let i=0;i<a.length;i++){const s=a[i];
+  if(s==='-n')n=a[++i]||'10';else if(/^-n.+/.test(s))n=s.slice(2);else if(/^-\d+$/.test(s))n=s.slice(1);else if(s.startsWith('--lines='))n=s.split('=')[1];else rest.push(s)}
+  return {n,rest}}
+function srcs(files,x,cmd){if(!files.length)return [['',x.in]];const out=[];
+  for(const p of files){try{const d=readArg(p,cmd);out.push([p,d===null?x.in:d])}catch(e){x.e(e.message)}}return out}
+function nextId(list,key,min=1000){const s=new Set(list.map(i=>i[key]));let v=min;while(s.has(v))v++;return v}
+function fileType(n){return n.t==='d'?'directory':n.t==='l'?'symbolic link':content(n).length?'regular file':'regular empty file'}
+
+/* ================= commands ================= */
+const C={};
+const BUILTIN=['cd','pwd','echo','history','help','type','exit','logout','true','false','umask','clear','alias','export'];
+C.pwd=(a,x)=>{x.o(cwd)};
+C.cd=(a,x)=>{let t=a[0]??'/root';if(t==='-'){t=oldpwd;x.o(t)}const ab=norm(t);const n=lookup(ab);
+  if(!n)fail(`bash: cd: ${t}: No such file or directory`);if(n.t!=='d')fail(`bash: cd: ${t}: Not a directory`);oldpwd=cwd;cwd=ab};
+C.ls=(a,x)=>{const {f,rest}=opts(a);const L=f.l||f.n||f.g,A=f.a||f.A;const tg=rest.length?rest:['.'];let code=0;const fl=[],ds=[];
+  for(const t of tg){const ab=norm(t);const raw=lookup(ab,false);const n=lookup(ab);
+    if(!raw){x.e(`ls: cannot access '${t}': No such file or directory`);code=2;continue}
+    if(n&&n.t==='d'&&!f.d&&!(L&&raw.t==='l'&&!t.endsWith('/')))ds.push([t,ab,n]);else fl.push([t,f.d||L?raw:(n||raw)])}
+  const show=items=>L?longRows(items,f.h):items.map(i=>i[0]).join('  ');
+  if(fl.length)x.o(show(fl.sort((p,q)=>p[0].localeCompare(q[0]))));
+  const many=tg.length>1||f.R;let first=!fl.length;
+  const listDir=(label,ab,n)=>{let names=Object.keys(n.c).sort((p,q)=>p.replace(/^\./,'').localeCompare(q.replace(/^\./,'')));
+    if(!A)names=names.filter(s=>!s.startsWith('.'));
+    let items=names.map(s=>[s,n.c[s]]);if(f.a)items=[['.',n],['..',lookup(dirname(ab))||n],...items];
+    if(f.t)items.sort((p,q)=>q[1].mt-p[1].mt);if(f.r)items.reverse();
+    if(many){x.o((first?'':'\n')+label+':');first=false}
+    if(L)x.o('total '+items.length*4);if(items.length)x.o(show(items));
+    if(f.R)for(const s of names){const c=n.c[s];if(c.t==='d')listDir((label==='/'?'':label.replace(/\/$/,''))+'/'+s,ab==='/'?'/'+s:ab+'/'+s,c)}};
+  for(const [t,ab,n] of ds)listDir(t,ab,n);
+  return code};
+C.ll=(a,x)=>C.ls(['-l',...a],x);
+C.mkdir=(a,x)=>{const {f,rest}=opts(a,'m');if(!rest.length)fail("mkdir: missing operand\nTry 'mkdir --help' for more information.");let code=0;
+  const mode=f.m?applyMode(f.m,0o755,true):0o755;if(mode===null)fail(`mkdir: invalid mode ‘${f.m}’`);
+  for(const p of rest){const ab=norm(p);
+    if(f.p){let cur='';for(const part of ab.split('/').filter(Boolean)){cur+='/'+part;const n=lookup(cur);if(n){if(n.t!=='d'){x.e(`mkdir: cannot create directory ‘${p}’: Not a directory`);code=1;break}continue}put(cur,mkd())}
+      if(f.m){const n=lookup(ab);if(n)n.m=mode};if(f.v)x.o(`mkdir: created directory '${p}'`);continue}
+    if(lookup(ab,false)){x.e(`mkdir: cannot create directory ‘${p}’: File exists`);code=1;continue}
+    const par=lookup(dirname(ab));if(!par||par.t!=='d'){x.e(`mkdir: cannot create directory ‘${p}’: No such file or directory`);code=1;continue}
+    par.c[basename(ab)]=mkd(mode);if(f.v)x.o(`mkdir: created directory '${p}'`)}
+  return code};
+C.rmdir=(a,x)=>{const {rest}=opts(a);if(!rest.length)fail('rmdir: missing operand');let code=0;
+  for(const p of rest){const ab=norm(p);const n=lookup(ab,false);
+    if(!n){x.e(`rmdir: failed to remove '${p}': No such file or directory`);code=1}else if(n.t!=='d'){x.e(`rmdir: failed to remove '${p}': Not a directory`);code=1}
+    else if(Object.keys(n.c).length){x.e(`rmdir: failed to remove '${p}': Directory not empty`);code=1}else unlink(ab)}
+  return code};
+C.touch=(a,x)=>{const {rest}=opts(a,'dtr');if(!rest.length)fail('touch: missing file operand');let code=0;
+  for(const p of rest){const ab=norm(p);const n=lookup(ab);if(n)n.mt=now();else if(!put(ab,mkf())){x.e(`touch: cannot touch '${p}': No such file or directory`);code=1}}
+  return code};
+C.cat=(a,x)=>{const {f,rest}=opts(a);const s=srcs(rest,x,'cat');let txt=s.map(z=>z[1]).join('');
+  if(f.n){let i=0;txt=join(splitLines(txt).map(l=>String(++i).padStart(6)+'\t'+l))}
+  x.raw(txt);return s.length<(rest.length||1)?1:0};
+C.less=C.more=C.cat;
+C.echo=(a,x)=>{let n=false,e=false;const args=[...a];while(args.length&&/^-[neE]+$/.test(args[0])){const fl=args.shift();if(fl.includes('n'))n=true;if(fl.includes('e'))e=true}
+  let s=args.join(' ');if(e)s=s.replace(/\\n/g,'\n').replace(/\\t/g,'\t');x.raw(n?s:s+'\n')};
+C.cp=(a,x)=>{const {f,rest}=opts(a);if(rest.length<2)fail(rest.length?`cp: missing destination file operand after '${rest[0]}'`:'cp: missing file operand');
+  const dst=rest.pop(),dab=norm(dst),dn=lookup(dab);if(rest.length>1&&(!dn||dn.t!=='d'))fail(`cp: target '${dst}' is not a directory`);
+  const R=f.r||f.R||f.a||f.recursive,keep=f.a||f.p||f.archive;let code=0;
+  for(const s of rest){const sab=norm(s);const n=lookup(sab,!(f.a||f.P||f.d));
+    if(!n){x.e(`cp: cannot stat '${s}': No such file or directory`);code=1;continue}
+    if(n.t==='d'&&!R){x.e(`cp: -r not specified; omitting directory '${s}'`);code=1;continue}
+    const tab=dn&&dn.t==='d'?(dab==='/'?'':dab)+'/'+basename(sab):dab;
+    if(n.t==='d'&&(tab+'/').startsWith(sab+'/')){x.e(`cp: cannot copy a directory, '${s}', into itself, '${dst}'`);code=1;continue}
+    const ex=lookup(tab);
+    if(ex&&ex.t==='d'&&n.t!=='d'){x.e(`cp: cannot overwrite directory '${tab}' with non-directory`);code=1;continue}
+    if(ex&&ex.t==='f'&&n.t==='f'){if(ex.gen)delete ex.gen;ex.d=content(n);ex.mt=now();if(keep){ex.m=n.m;ex.u=n.u;ex.g=n.g}continue}
+    if(!put(tab,clone(n,keep))){x.e(`cp: cannot create regular file '${dst}': No such file or directory`);code=1}else if(f.v)x.o(`'${s}' -> '${tab}'`)}
+  return code};
+C.mv=(a,x)=>{const {f,rest}=opts(a);if(rest.length<2)fail(rest.length?`mv: missing destination file operand after '${rest[0]}'`:'mv: missing file operand');
+  const dst=rest.pop(),dab=norm(dst),dn=lookup(dab);if(rest.length>1&&(!dn||dn.t!=='d'))fail(`mv: target '${dst}' is not a directory`);let code=0;
+  for(const s of rest){const sab=norm(s);const raw=lookup(sab,false);
+    if(!raw){x.e(`mv: cannot stat '${s}': No such file or directory`);code=1;continue}
+    const tab=dn&&dn.t==='d'?(dab==='/'?'':dab)+'/'+basename(sab):dab;if(tab===sab)continue;
+    if((tab+'/').startsWith(sab+'/')){x.e(`mv: cannot move '${s}' to a subdirectory of itself, '${dst}'`);code=1;continue}
+    const ex=lookup(tab,false);if(ex&&ex.t==='d'&&raw.t!=='d'){x.e(`mv: cannot overwrite directory '${tab}' with non-directory`);code=1;continue}
+    const par=lookup(dirname(sab)),nm=basename(sab);delete par.c[nm];
+    if(!put(tab,raw)){par.c[nm]=raw;x.e(`mv: cannot move '${s}' to '${dst}': No such file or directory`);code=1}
+    else if((cwd+'/').startsWith(sab+'/'))cwd=tab+cwd.slice(sab.length)}
+  return code};
+C.rm=(a,x)=>{const {f,rest}=opts(a);const R=f.r||f.R||f.recursive;if(!rest.length){if(f.f)return 0;fail("rm: missing operand\nTry 'rm --help' for more information.")}let code=0;
+  for(const s of rest){const ab=norm(s);
+    if(ab==='/'&&R){x.e("rm: it is dangerous to operate recursively on '/'\nrm: use --no-preserve-root to override this failsafe");code=1;continue}
+    const n=lookup(ab,false);if(!n){if(!f.f){x.e(`rm: cannot remove '${s}': No such file or directory`);code=1}continue}
+    if(n.t==='d'&&!R){x.e(`rm: cannot remove '${s}': Is a directory`);code=1;continue}
+    unlink(ab);if((cwd+'/').startsWith(ab+'/'))cwd=dirname(ab)}
+  return code};
+C.ln=(a,x)=>{const {f,rest}=opts(a);if(!rest.length)fail('ln: missing file operand');const tgt=rest[0];
+  let lp=rest[1]??basename(tgt),lab=norm(lp);const ex=lookup(lab);
+  if(rest[1]&&ex&&ex.t==='d'&&!(f.n&&lookup(lab,false).t==='l'))lab=(lab==='/'?'':lab)+'/'+basename(tgt);
+  if(lookup(lab,false)){if(f.f)unlink(lab);else fail(`ln: failed to create ${f.s?'symbolic ':'hard '}link '${lp}': File exists`)}
+  if(f.s){if(!put(lab,{t:'l',m:0o777,u:0,g:0,to:tgt,mt:now()}))fail(`ln: failed to create symbolic link '${lp}': No such file or directory`);return 0}
+  const n=lookup(norm(tgt));if(!n)fail(`ln: failed to access '${tgt}': No such file or directory`);if(n.t==='d')fail(`ln: ${tgt}: hard link not allowed for directory`);
+  if(!put(lab,n))fail(`ln: failed to create hard link '${lp}': No such file or directory`)};
+C.chmod=(a,x)=>{let R=false;const args=a.filter(s=>{if(s==='-R'||s==='--recursive'){R=true;return false}return s!=='-v'&&s!=='-c'});
+  if(args.length<2)fail(args.length?`chmod: missing operand after ‘${args[0]}’`:'chmod: missing operand');
+  const spec=args[0];let code=0;
+  for(const p of args.slice(1)){const n=lookup(norm(p));if(!n){x.e(`chmod: cannot access '${p}': No such file or directory`);code=1;continue}
+    const ap=nd=>{const v=applyMode(spec,nd.m,nd.t==='d');if(v===null)fail(`chmod: invalid mode: ‘${spec}’`);nd.m=v};R?walk(n,ap):ap(n)}
+  return code};
+function ownApply(cmd,a,x,parseSpec){const R=a.includes('-R');const args=a.filter(s=>!/^-[Rhvfc]+$/.test(s));
+  if(args.length<2)fail(args.length?`${cmd}: missing operand after ‘${args[0]}’`:`${cmd}: missing operand`);
+  const [uid,gid]=parseSpec(args[0]);let code=0;
+  for(const p of args.slice(1)){const n=lookup(norm(p));if(!n){x.e(`${cmd}: cannot access '${p}': No such file or directory`);code=1;continue}
+    const ap=nd=>{if(uid!==null)nd.u=uid;if(gid!==null)nd.g=gid};R?walk(n,ap):ap(n)}
+  return code}
+C.chown=(a,x)=>ownApply('chown',a,x,spec=>{const [us,gs]=spec.split(':');let uid=null,gid=null;
+  if(us){const u=userBy(us);if(!u)fail(`chown: invalid user: ‘${spec}’`);uid=u.uid}
+  if(gs){const g=groupBy(gs);if(!g)fail(`chown: invalid group: ‘${spec}’`);gid=g.gid}else if(spec.endsWith(':')&&us)gid=userBy(us).gid;
+  return [uid,gid]});
+C.chgrp=(a,x)=>ownApply('chgrp',a,x,spec=>{const g=groupBy(spec);if(!g)fail(`chgrp: invalid group: ‘${spec}’`);return [null,g.gid]});
+
+/* users & groups */
+function mkHome(h,uid,gid){if(lookup(h))return;const d=mkd(0o700,uid,gid);d.c['.bashrc']=mkf('# .bashrc\n',0o644,uid,gid);d.c['.bash_profile']=mkf('# .bash_profile\n',0o644,uid,gid);d.c['.bash_logout']=mkf('',0o644,uid,gid);put(h,d)}
+C.useradd=(a,x)=>{const {f,rest}=opts(a,'ugGsdcpekK');const n=rest[0];if(!n)fail('Usage: useradd [options] LOGIN',2);
+  if(!/^[a-z_][a-z0-9_.-]*\$?$/i.test(n))fail(`useradd: invalid user name '${n}'`,3);
+  if(users.some(u=>u.n===n))fail(`useradd: user '${n}' already exists`,9);
+  const uid=f.u!==undefined?+f.u:nextId(users,'uid');if(isNaN(uid))fail(`useradd: invalid user ID '${f.u}'`,3);
+  if(f.u!==undefined&&!f.o&&users.some(u=>u.uid===uid))fail(`useradd: UID ${uid} is not unique`,4);
+  let gid,newGroup=null;
+  if(f.g!==undefined){const g=groupBy(f.g);if(!g)fail(`useradd: group '${f.g}' does not exist`,6);gid=g.gid}
+  else{if(groups.some(g=>g.n===n))fail(`useradd: group ${n} exists - if you want to add this user to that group, use -g.`,9);gid=groups.some(g=>g.gid===uid)?nextId(groups,'gid'):uid;newGroup={n,gid,m:[]}}
+  const sup=f.G?String(f.G).split(',').filter(Boolean):[];for(const s of sup)if(!groupBy(s))fail(`useradd: group '${s}' does not exist`,6);
+  if(newGroup)groups.push(newGroup);
+  for(const s of sup){const g=groupBy(s);if(!g.m.includes(n))g.m.push(n)}
+  const h=f.d||'/home/'+n;users.push({n,uid,gid,home:h,sh:f.s||'/bin/bash',c:f.c||''});
+  if(!f.M)mkHome(h,uid,gid)};
+C.usermod=(a,x)=>{const {f,rest}=opts(a,'ugGsdclef');const n=rest[0];if(!n)fail('Usage: usermod [options] LOGIN',2);const u=users.find(z=>z.n===n);
+  if(!u)fail(`usermod: user '${n}' does not exist`,6);
+  if(f.G!==undefined){const sup=String(f.G).split(',').filter(Boolean);for(const s of sup)if(!groupBy(s))fail(`usermod: group '${s}' does not exist`,6);
+    if(!f.a)groups.forEach(g=>{g.m=g.m.filter(m=>m!==n)});sup.forEach(s=>{const g=groupBy(s);if(!g.m.includes(n))g.m.push(n)})}
+  else if(f.a)fail('usermod: -a flag is ONLY allowed with the -G flag',2);
+  if(f.g!==undefined){const g=groupBy(f.g);if(!g)fail(`usermod: group '${f.g}' does not exist`,6);u.gid=g.gid}
+  if(f.u!==undefined){const old=u.uid;u.uid=+f.u;const h=lookup(u.home);if(h)walk(h,nd=>{if(nd.u===old)nd.u=u.uid})}
+  if(f.s)u.sh=f.s;if(f.c!==undefined)u.c=f.c;
+  if(f.d){if(f.m){const h=lookup(u.home);if(h){unlink(u.home);put(f.d,h)}}u.home=f.d}
+  if(f.L)u.pw='!'+(u.pw||'');if(f.U&&u.pw)u.pw=u.pw.replace(/^!+/,'');if(f.e!==undefined)u.exp=f.e;
+  if(f.l){groups.forEach(g=>{g.m=g.m.map(m=>m===n?f.l:m)});u.n=f.l}};
+C.userdel=(a,x)=>{const {f,rest}=opts(a);const n=rest[0];if(!n)fail('Usage: userdel [options] LOGIN',2);const u=users.find(z=>z.n===n);
+  if(!u)fail(`userdel: user '${n}' does not exist`,6);
+  users=users.filter(z=>z!==u);groups.forEach(g=>{g.m=g.m.filter(m=>m!==n)});
+  const pg=groups.find(g=>g.gid===u.gid&&g.n===n);if(pg&&!users.some(z=>z.gid===pg.gid))groups=groups.filter(g=>g!==pg);
+  if(f.r){unlink(u.home);unlink('/var/spool/mail/'+n)}};
+C.groupadd=(a,x)=>{const {f,rest}=opts(a,'gK');const n=rest[0];if(!n)fail('Usage: groupadd [options] GROUP',2);
+  if(groups.some(g=>g.n===n)){if(f.f)return 0;fail(`groupadd: group '${n}' already exists`,9)}
+  const gid=f.g!==undefined?+f.g:nextId(groups,'gid');if(f.g!==undefined&&!f.o&&groups.some(g=>g.gid===gid))fail(`groupadd: GID '${gid}' already exists`,4);
+  groups.push({n,gid,m:[]})};
+C.groupdel=(a,x)=>{const n=a.filter(s=>!s.startsWith('-'))[0];if(!n)fail('Usage: groupdel [options] GROUP',2);const g=groups.find(z=>z.n===n);
+  if(!g)fail(`groupdel: group '${n}' does not exist`,6);const pu=users.find(u=>u.gid===g.gid);
+  if(pu)fail(`groupdel: cannot remove the primary group of user '${pu.n}'`,8);groups=groups.filter(z=>z!==g)};
+C.groupmod=(a,x)=>{const {f,rest}=opts(a,'gn');const g=groups.find(z=>z.n===rest[0]);if(!g)fail(`groupmod: group '${rest[0]||''}' does not exist`,6);
+  if(f.g!==undefined){const old=g.gid;g.gid=+f.g;users.forEach(u=>{if(u.gid===old)u.gid=g.gid})}if(f.n)g.n=f.n};
+C.gpasswd=(a,x)=>{const {f,rest}=opts(a,'adM');const g=groups.find(z=>z.n===rest[0]);if(!g)fail(`gpasswd: group '${rest[0]||''}' does not exist in /etc/group`,3);
+  if(f.a){if(!userBy(f.a))fail(`gpasswd: user '${f.a}' does not exist`,3);if(!g.m.includes(f.a))g.m.push(f.a);x.o(`Adding user ${f.a} to group ${g.n}`)}
+  if(f.d){if(!g.m.includes(f.d))fail(`gpasswd: user '${f.d}' is not a member of '${g.n}'`,3);g.m=g.m.filter(m=>m!==f.d);x.o(`Removing user ${f.d} from group ${g.n}`)}
+  if(f.M!==undefined)g.m=String(f.M).split(',').filter(Boolean)};
+C.passwd=(a,x)=>{const {f,rest}=opts(a,'nxwi');const n=rest[0]||'root';const u=users.find(z=>z.n===n);if(!u)fail(`passwd: Unknown user name '${n}'.`);
+  if(f.l){u.pw='!!'+(u.pw||'');x.o(`Locking password for user ${n}.\npasswd: Success`);return}
+  if(f.u){u.pw=(u.pw||'').replace(/^!+/,'');x.o(`Unlocking password for user ${n}.\npasswd: Success`);return}
+  if(f.S){x.o(`${n} ${u.pw&&!u.pw.startsWith('!')?'PS':'LK'} 2024-12-04 0 ${u.max??99999} 7 -1`);return}
+  if(f.stdin&&!x.in.trim())fail('passwd: Authentication token manipulation error');
+  u.pw='$6$sim';x.o(`Changing password for user ${n}.\npasswd: all authentication tokens updated successfully.`)};
+C.chage=(a,x)=>{const {f,rest}=opts(a,'MmWEdI');const n=rest[0];const u=users.find(z=>z.n===n);if(!u)fail(`chage: user '${n||''}' does not exist in /etc/passwd`);
+  if(f.M!==undefined)u.max=+f.M;if(f.m!==undefined)u.min=+f.m;if(f.W!==undefined)u.warn=+f.W;if(f.E!==undefined)u.exp=f.E;if(f.d!==undefined)u.last=f.d;
+  if(f.l)x.o(`Last password change\t\t\t\t\t: ${u.last==='0'?'password must be changed':'Dec 04, 2024'}\nPassword expires\t\t\t\t\t: ${u.max&&u.max<99999?'in '+u.max+' days':'never'}\nPassword inactive\t\t\t\t\t: never\nAccount expires\t\t\t\t\t\t: ${u.exp&&u.exp!=='-1'?u.exp:'never'}\nMinimum number of days between password change\t\t: ${u.min??0}\nMaximum number of days between password change\t\t: ${u.max??99999}\nNumber of days of warning before password expires\t: ${u.warn??7}`)};
+function userGroups(u){const pg=groups.find(g=>g.gid===u.gid);return [pg||{n:String(u.gid),gid:u.gid},...groups.filter(g=>g.m.includes(u.n)&&g.gid!==u.gid)]}
+C.id=(a,x)=>{const {f,rest}=opts(a);const u=rest[0]?userBy(rest[0]):users[0];if(!u)fail(`id: ‘${rest[0]}’: no such user`);const gs=userGroups(u);
+  if(f.u){x.o(f.n?u.n:u.uid);return}if(f.g){x.o(f.n?gs[0].n:u.gid);return}if(f.G){x.o(gs.map(g=>f.n?g.n:g.gid).join(' '));return}
+  x.o(`uid=${u.uid}(${u.n}) gid=${u.gid}(${gs[0].n}) groups=${gs.map(g=>`${g.gid}(${g.n})`).join(',')}${rest[0]?'':' context=unconfined_u:unconfined_r:unconfined_t:s0-s0:c0.c1023'}`)};
+C.groups=(a,x)=>{const list=a.length?a:['root'];for(const n of list){const u=users.find(z=>z.n===n);if(!u){x.e(`groups: ‘${n}’: no such user`);continue}x.o((a.length?n+' : ':'')+userGroups(u).map(g=>g.n).join(' '))}};
+C.whoami=(a,x)=>{x.o('root')};
+C.getent=(a,x)=>{const [db,key]=a;const src={passwd:GEN.passwd,group:GEN.group,shadow:GEN.shadow}[db];if(!src)fail(`Unknown database: ${db||''}`,1);
+  const l=splitLines(src()).filter(s=>!key||s.split(':')[0]===key||s.split(':')[2]===key);if(!l.length)return 2;x.raw(join(l))};
+
+/* text */
+C.head=(a,x)=>{const {n,rest}=nOpt(a);for(const [,t] of srcs(rest,x,'head')){const l=splitLines(t);x.raw(join(+n<0?l.slice(0,+n):l.slice(0,+n)))}};
+C.tail=(a,x)=>{const {n,rest}=nOpt(a.filter(s=>s!=='-f'));for(const [,t] of srcs(rest,x,'tail')){const l=splitLines(t);x.raw(join(n.startsWith('+')?l.slice(+n.slice(1)-1):l.slice(-Math.abs(+n)||l.length)))}};
+C.wc=(a,x)=>{const {f,rest}=opts(a);const all=!f.l&&!f.w&&!f.c&&!f.m;const s=srcs(rest,x,'wc');const tot=[0,0,0];
+  const fmt=(v,nm)=>{const p=[];if(all||f.l)p.push(v[0]);if(all||f.w)p.push(v[1]);if(all||f.c||f.m)p.push(v[2]);return p.map(z=>String(z).padStart(all?7:1)).join(' ')+(nm?' '+nm:'')};
+  for(const [nm,t] of s){const v=[(t.match(/\n/g)||[]).length,t.split(/\s+/).filter(Boolean).length,t.length];v.forEach((z,i)=>tot[i]+=z);x.o(fmt(v,nm).trimStart())}
+  if(s.length>1)x.o(fmt(tot,'total').trimStart())};
+function bre(p){let o='';for(let i=0;i<p.length;i++){const c=p[i];
+  if(c==='\\'&&i+1<p.length){const d=p[++i];if('|(){}+?'.includes(d))o+=d;else if(d==='<'||d==='>')o+='\\b';else o+='\\'+d}
+  else if('|(){}+?'.includes(c))o+='\\'+c;else o+=c}return o}
+C.grep=(a,x)=>{const {f,rest}=opts(a,'emABC');let pat=f.e!==undefined?f.e:rest.shift();
+  if(pat===undefined)fail("Usage: grep [OPTION]... PATTERNS [FILE]...\nTry 'grep --help' for more information.",2);
+  let src=f.F?pat.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'):f.E||f.P?pat.replace(/\\</g,'\\b').replace(/\\>/g,'\\b'):bre(pat);if(f.w)src='\\b(?:'+src+')\\b';if(f.x)src='^(?:'+src+')$';
+  let re;try{re=new RegExp(src,f.i?'i':'')}catch(e){fail('grep: Invalid regular expression',2)}
+  let files=rest;if((f.r||f.R)&&!files.length)files=['.'];
+  const list=[];
+  for(const p of files){const n=lookup(norm(p));if(!n){x.e(`grep: ${p}: No such file or directory`);continue}
+    if(n.t==='d'){if(!(f.r||f.R)){x.e(`grep: ${p}: Is a directory`);continue}
+      const rec=(nd,path)=>{for(const k of Object.keys(nd.c).sort()){const c=nd.c[k],pp=path.replace(/\/$/,'')+'/'+k;if(c.t==='d')rec(c,pp);else if(c.t==='f')list.push([pp,content(c)])}};rec(n,p)}
+    else list.push([p,content(n)])}
+  if(!files.length)list.push(['(standard input)',x.in]);
+  const pre=(list.length>1||f.r||f.R)&&!f.h;let any=false;
+  for(const [nm,t] of list){let cnt=0;const out=[];
+    splitLines(t).forEach((l,i)=>{const m=re.test(l)!==!!f.v;if(!m)return;cnt++;any=true;
+      if(f.o&&!f.v){const g=new RegExp(re.source,re.flags+'g');(l.match(g)||[]).forEach(z=>out.push((pre?nm+':':'')+(f.n?(i+1)+':':'')+z))}
+      else out.push((pre?nm+':':'')+(f.n?(i+1)+':':'')+l)});
+    if(f.q)continue;if(f.l){if(cnt)x.o(nm);continue}if(f.c){x.o((pre?nm+':':'')+cnt);continue}
+    const lim=f.m!==undefined?+f.m:Infinity;out.slice(0,lim).forEach(z=>x.o(z))}
+  return any?0:1};
+C.egrep=(a,x)=>C.grep(['-E',...a],x);
+C.sort=(a,x)=>{const {f,rest}=opts(a,'kt');let l=[];for(const [,t] of srcs(rest,x,'sort'))l.push(...splitLines(t));
+  const key=s=>{if(!f.k)return s;const parts=f.t?s.split(f.t):s.trim().split(/\s+/);return parts.slice(parseInt(f.k)-1).join(f.t||' ')};
+  l.sort((p,q)=>{const A=key(p),B=key(q);return f.n?(parseFloat(A)||0)-(parseFloat(B)||0):A<B?-1:A>B?1:0});
+  if(f.r)l.reverse();if(f.u)l=l.filter((s,i)=>l.indexOf(s)===i);x.raw(join(l))};
+C.uniq=(a,x)=>{const {f,rest}=opts(a);const l=splitLines(srcs(rest.slice(0,1),x,'uniq').map(z=>z[1]).join(''));const g=[];
+  for(const s of l){if(g.length&&g[g.length-1][0]===s)g[g.length-1][1]++;else g.push([s,1])}
+  x.raw(join(g.filter(([,c])=>f.d?c>1:f.u?c===1:true).map(([s,c])=>f.c?String(c).padStart(7)+' '+s:s)))};
+C.cut=(a,x)=>{const {f,rest}=opts(a,'dfc');if(!f.f&&!f.c)fail('cut: you must specify a list of bytes, characters, or fields');
+  const rng=String(f.f||f.c).split(',').map(r=>{const [p,q]=r.split('-');return [p?+p:1,r.includes('-')?(q?+q:1e9):+p]});
+  const inR=i=>rng.some(([p,q])=>i>=p&&i<=q);const d=f.d??'\t';
+  const l=splitLines(srcs(rest,x,'cut').map(z=>z[1]).join(''));
+  x.raw(join(l.map(s=>f.c?[...s].filter((_,i)=>inR(i+1)).join(''):s.includes(d)?s.split(d).filter((_,i)=>inR(i+1)).join(d):s)))};
+function trSet(s){s=s.replace(/\[:upper:\]/g,'A-Z').replace(/\[:lower:\]/g,'a-z').replace(/\[:digit:\]/g,'0-9').replace(/\\n/g,'\n');let o='';
+  for(let i=0;i<s.length;i++){if(s[i+1]==='-'&&s[i+2]){for(let c=s.charCodeAt(i);c<=s.charCodeAt(i+2);c++)o+=String.fromCharCode(c);i+=2}else o+=s[i]}return o}
+C.tr=(a,x)=>{const {f,rest}=opts(a);const A=trSet(rest[0]||'');let t=x.in;
+  if(f.d){t=[...t].filter(c=>!A.includes(c)).join('')}else{const B=trSet(rest[1]||'');t=[...t].map(c=>{const i=A.indexOf(c);return i<0?c:(B[i]??B[B.length-1]??c)}).join('')}
+  if(f.s){const S=f.d?trSet(rest[1]||''):trSet(rest[rest.length-1]||'');t=t.replace(/(.)\1+/g,(m,c)=>S.includes(c)?c:m)}x.raw(t)};
+C.tee=(a,x)=>{const {f,rest}=opts(a);for(const p of rest)writeFile(norm(p),x.in,f.a);x.raw(x.in)};
+C.find=(a,x)=>{let i=0;const paths=[];while(i<a.length&&!a[i].startsWith('-')&&a[i]!=='!'&&a[i]!=='(')paths.push(a[i++]);if(!paths.length)paths.push('.');
+  const preds=[],execs=[];let maxd=Infinity,mind=0,neg=false;
+  while(i<a.length){const t=a[i++];const v=()=>{if(i>=a.length)fail(`find: missing argument to \`${t}'`);return a[i++]};let p=null;
+    switch(t){
+      case '!':case '-not':neg=true;continue;
+      case '-name':case '-iname':{const r=globRe(v(),t==='-iname'?'i':'');p=(n,path)=>r.test(basename(path));break}
+      case '-path':{const r=globRe(v());p=(n,path)=>r.test(path);break}
+      case '-type':{const ty=v();p=n=>({f:'f',d:'d',l:'l'})[ty]===n.t;break}
+      case '-user':{const s=v();const u=userBy(s);if(!u)fail(`find: ‘${s}’ is not the name of a known user`);p=n=>n.u===u.uid;break}
+      case '-group':{const s=v();const g=groupBy(s);if(!g)fail(`find: ‘${s}’ is not the name of an existing group`);p=n=>n.g===g.gid;break}
+      case '-uid':{const s=+v();p=n=>n.u===s;break}
+      case '-nouser':p=n=>!users.some(u=>u.uid===n.u);break;
+      case '-nogroup':p=n=>!groups.some(g=>g.gid===n.g);break;
+      case '-perm':{const s=v();const kind=s[0]==='-'||s[0]==='/'?s[0]:'=';const mode=applyMode(kind==='='?s:s.slice(1),0,false);if(mode===null)fail(`find: invalid mode ‘${s}’`);
+        p=n=>{const m=n.m&0o7777;return kind==='='?m===mode:kind==='-'?(m&mode)===mode:mode===0||(m&mode)!==0};break}
+      case '-empty':p=n=>n.t==='d'?!Object.keys(n.c).length:n.t==='f'&&!content(n).length;break;
+      case '-size':{const s=v();const m=/^([+-]?)(\d+)([ckMG]?)$/.exec(s);if(!m)fail(`find: invalid argument \`${s}' to \`-size'`);
+        const unit={c:1,k:1024,M:1048576,G:1073741824,'':512}[m[3]];p=n=>{if(n.t!=='f')return false;const z=Math.ceil(sizeOf(n)/unit);return m[1]==='+'?z>+m[2]:m[1]==='-'?z<+m[2]:z===+m[2]};break}
+      case '-maxdepth':maxd=+v();continue;case '-mindepth':mind=+v();continue;
+      case '-print':case '-a':case '-and':continue;
+      case '-o':case '-or':fail('find: оператор -o в симуляторе не поддерживается');break;
+      case '-exec':case '-ok':{const cmd=[];while(i<a.length&&a[i]!==';'&&a[i]!=='+')cmd.push(a[i++]);if(i>=a.length)fail(`find: missing argument to \`${t}'`);execs.push({cmd,plus:a[i++]==='+'});continue}
+      case '-delete':execs.push({del:1});continue;
+      default:fail(`find: unknown predicate \`${t}'`)}
+    if(neg){const q=p;p=(n,pa)=>!q(n,pa);neg=false}preds.push(p)}
+  const res=[];let code=0;
+  for(const s of paths){const n=lookup(norm(s));if(!n){x.e(`find: ‘${s}’: No such file or directory`);code=1;continue}
+    const rec=(node,path,d)=>{if(d>=mind&&preds.every(p=>p(node,path)))res.push(path);
+      if(node.t==='d'&&d<maxd)for(const k of Object.keys(node.c).sort())rec(node.c[k],(path==='/'?'':path.replace(/\/$/,''))+'/'+k,d+1)};
+    rec(n,s,0)}
+  if(!execs.length){res.forEach(r=>x.o(r));return code}
+  for(const e of execs){if(e.del){res.slice().reverse().forEach(r=>unlink(norm(r)));continue}
+    if(e.plus){const argv=[];e.cmd.forEach(w=>w==='{}'?argv.push(...res):argv.push(w));if(res.length)exec(argv,x)}
+    else for(const r of res)exec(e.cmd.map(w=>w.split('{}').join(r)),x)}
+  return code};
+C.stat=(a,x)=>{const {rest}=opts(a);if(!rest.length)fail('stat: missing operand');let code=0;
+  for(const p of rest){const n=lookup(norm(p),false);if(!n){x.e(`stat: cannot statx '${p}': No such file or directory`);code=1;continue}const d=new Date(n.mt);
+    const ts=`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}.000000000 +0400`;
+    x.o(`  File: ${p}${n.t==='l'?' -> '+n.to:''}\n  Size: ${String(sizeOf(n)).padEnd(10)}\tBlocks: 8          IO Block: 4096   ${fileType(n)}\nAccess: (${(n.m&0o7777).toString(8).padStart(4,'0')}/${modeStr(n).slice(0,10)})  Uid: (${String(n.u).padStart(5)}/${uname(n.u).padStart(8)})   Gid: (${String(n.g).padStart(5)}/${gname(n.g).padStart(8)})\nContext: unconfined_u:object_r:${n.t==='d'?'default_t':'admin_home_t'}:s0\nAccess: ${ts}\nModify: ${ts}\nChange: ${ts}`)}
+  return code};
+C.file=(a,x)=>{for(const p of a){const n=lookup(norm(p),false);x.o(`${p}: ${!n?'cannot open (No such file or directory)':n.t==='l'?'symbolic link to '+n.to:n.t==='d'?'directory':content(n).length?'ASCII text':'empty'}`)}};
+C.tree=(a,x)=>{const {f,rest}=opts(a);const p=rest[0]||'.';const n=lookup(norm(p));if(!n||n.t!=='d')fail(`${p} [error opening dir]`);let D=0,F=0;x.o(p);
+  const rec=(nd,pre)=>{const ks=Object.keys(nd.c).filter(k=>f.a||!k.startsWith('.')).sort();ks.forEach((k,i)=>{const c=nd.c[k],last=i===ks.length-1;
+    x.o(pre+(last?'└── ':'├── ')+k+(c.t==='l'?' -> '+c.to:''));if(c.t==='d'){D++;rec(c,pre+(last?'    ':'│   '))}else F++})};
+  rec(n,'');x.o(`\n${D} director${D===1?'y':'ies'}, ${F} file${F===1?'':'s'}`)};
+
+/* misc */
+C.history=(a,x)=>{if(a[0]==='-c'){hist.length=0;return}hist.forEach((h,i)=>x.o(String(i+1).padStart(5)+'  '+h))};
+C.clear=()=>{if(sink===null)linesEl.textContent=''};
+C.date=(a,x)=>{const d=new Date();x.o(`${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getDay()]} ${MON[d.getMonth()]} ${String(d.getDate()).padStart(2)} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())} +04 ${d.getFullYear()}`)};
+C.hostname=(a,x)=>{if(a[0]&&!a[0].startsWith('-')){hostName=a[0];return}x.o(a.includes('-s')?hostName.split('.')[0]:hostName)};
+C.hostnamectl=(a,x)=>{if(a[0]==='set-hostname'||a[0]==='hostname'&&a[1]){if(!a[1])fail('Too few arguments.');hostName=a[1];return}
+  x.o(` Static hostname: ${hostName}\n       Icon name: computer-vm\n Operating System: Red Hat Enterprise Linux 9.4 (Plow)\n          Kernel: Linux 5.14.0-427.13.1.el9_4.x86_64\n    Architecture: x86-64`)};
+C.uname=(a,x)=>{const k='5.14.0-427.13.1.el9_4.x86_64';x.o(a.includes('-a')?`Linux ${hostName} ${k} #1 SMP PREEMPT_DYNAMIC x86_64 x86_64 x86_64 GNU/Linux`:a.includes('-r')?k:a.includes('-n')?hostName:'Linux')};
+C.which=(a,x)=>{let code=0;for(const n of a){if(C[n]&&!BUILTIN.includes(n))x.o('/usr/bin/'+n);else{x.e(`/usr/bin/which: no ${n} in (/usr/local/bin:/usr/bin:/usr/sbin)`);code=1}}return code};
+C.type=(a,x)=>{for(const n of a)x.o(BUILTIN.includes(n)?`${n} is a shell builtin`:C[n]?`${n} is /usr/bin/${n}`:`bash: type: ${n}: not found`)};
+C.true=()=>0;C.false=()=>1;
+C.exit=C.logout=(a,x)=>{x.o('logout\n(в тренажёре сессия не закрывается)')};
+C.umask=(a,x)=>{x.o('0022')};
+C.alias=C.export=()=>0;
+C.env=C.printenv=(a,x)=>{for(const k of ['HOSTNAME','SHELL','PWD','HOME','USER','LOGNAME','PATH'])x.o(k+'='+envVar(k))};
+C.getenforce=(a,x)=>{x.o('Enforcing')};
+C.su=(a,x)=>{x.e('su: в симуляторе вы всегда root. Проверяйте права через ls -l, id, stat.')};
+C.man=(a,x)=>{if(a[0]==='-k'||a[0]==='-K')return C.apropos(a.slice(1),x);const k=a.filter(s=>!/^\d+$/.test(s)&&!s.startsWith('-'))[0];
+  if(!k){x.e("What manual page do you want?\nFor example, try 'man man'.");return 1}
+  if(!MAN[k]){x.e(`No manual entry for ${k}`+(NOEMU.includes(k)?'\n(в симуляторе: команда не эмулируется)':''));return 16}x.o(manPage(k))};
+C.apropos=C.whatis=(a,x)=>{const q=(a[0]||'').toLowerCase();if(!q){x.e('apropos what?');return 1}
+  const r=Object.keys(MAN).filter(k=>k.includes(q)||MAN[k][0].toLowerCase().includes(q)||MAN[k][1].toLowerCase().includes(q)).sort();
+  if(!r.length){x.e(`${q}: nothing appropriate.`);return 16}r.forEach(k=>x.o(`${(k+' (1)').padEnd(20)}- ${MAN[k][0]}`))};
+C.info=C.man;
+C.help=(a,x)=>{if(a[0]){const k=a[0];if(BUILTIN.includes(k)&&MAN[k]){x.o(`${k}: ${MAN[k][2]}\n    ${MAN[k][0]}\n    (${MAN[k][1]})\n\n${MAN[k][3].map(([o,d])=>`      ${o.padEnd(10)}${d}`).join('\n')}`);return}x.e(`bash: help: no help topics match \`${k}'.  Try \`help help' or \`man -k ${k}' or \`info ${k}'.`);return 1}
+  x.o(`GNU bash, version 5.1.8(1)-release (x86_64-redhat-linux-gnu)\nВстроенные команды оболочки: ${BUILTIN.join(', ')}\nСправка по встроенной: help cd\n\nВнешние команды симулятора:\n  ${Object.keys(C).filter(k=>!BUILTIN.includes(k)).sort().join(' ')}\n\nСправка: man <команда>, <команда> --help, поиск: man -k <слово>\nРедактор файлов: nano <файл> или vim <файл>`)};
+const openEditor=(a,x)=>{const p=a.filter(s=>!s.startsWith('-'))[0];if(!p)fail('Укажите файл: nano /path/file');if(sink!==null)return 0;const ab=norm(p);const n=lookup(ab);
+  if(n&&n.t==='d')fail(`"${p}" is a directory`);editOpen(ab,n?content(n):'')};
+C.nano=C.vi=C.vim=C.vedit=openEditor;
+
+/* services, packages, firewall, cron, ACL (state-level emulation) */
+const PKG={vsftpd:{svc:['vsftpd','Vsftpd ftp daemon'],files:{'/etc/vsftpd/vsftpd.conf':'anonymous_enable=NO\nlocal_enable=YES\nwrite_enable=YES\nlisten=NO\nlisten_ipv6=YES\n'},dirs:['/var/ftp/pub']},
+  httpd:{svc:['httpd','The Apache HTTP Server'],files:{'/etc/httpd/conf/httpd.conf':'ServerRoot "/etc/httpd"\nListen 80\nDocumentRoot "/var/www/html"\n'},dirs:['/var/www/html']},
+  autofs:{svc:['autofs','Automounts filesystems on demand'],files:{'/etc/auto.master':'/misc\t/etc/auto.misc\n','/etc/auto.misc':'cd\t-fstype=iso9660,ro,nosuid,nodev\t:/dev/cdrom\n'}},
+  'nfs-utils':{svc:['nfs-server','NFS server and services']},samba:{svc:['smb','Samba SMB Daemon'],files:{'/etc/samba/smb.conf':'[global]\n\tworkgroup = SAMBA\n'}},
+  sssd:{svc:['sssd','System Security Services Daemon']},tuned:{svc:['tuned','Dynamic System Tuning Daemon']},'mariadb-server':{svc:['mariadb','MariaDB database server']},postfix:{svc:['postfix','Postfix Mail Transport Agent']}};
+function mkdirP(abs){let cur='';for(const part of abs.split('/').filter(Boolean)){cur+='/'+part;if(!lookup(cur))put(cur,mkd())}}
+function repos(){const d=lookup('/etc/yum.repos.d');return d?Object.entries(d.c).filter(([k,n])=>n.t==='f'&&k.endsWith('.repo')&&/baseurl\s*=\s*\S+/i.test(content(n))&&!/enabled\s*=\s*0/.test(content(n))).map(([k])=>k.replace(/\.repo$/,'')):[]}
+C.dnf=C.yum=(a,x)=>{const {f,rest}=opts(a);const sub=rest[0];const names=rest.slice(1);
+  if(sub==='config-manager'){const url=typeof f['add-repo']==='string'?f['add-repo']:names[0];if(!url)fail('usage: dnf config-manager --add-repo URL');
+    const nm=url.replace(/^\w+:\/\//,'').replace(/[^\w.-]+/g,'_').replace(/_+$/,'');writeFile('/etc/yum.repos.d/'+nm+'.repo',`[${nm}]\nname=created by dnf config-manager from ${url}\nbaseurl=${url}\nenabled=1\n`);x.o(`Adding repo from: ${url}`);return}
+  if(sub==='repolist'){const r=repos();x.o(r.length?'repo id'.padEnd(30)+'repo name\n'+r.map(n=>n.padEnd(30)+n).join('\n'):'No repositories available');return}
+  if(sub==='install'||sub==='reinstall'||sub==='groupinstall'){if(!names.length)fail('Error: Need to pass a list of pkgs to install');
+    if(!repos().length)fail('Error: There are no enabled repositories in "/etc/yum.repos.d", "/etc/yum/repos.d", "/etc/distro.repos.d".\n(Сначала настройте репозиторий: файл *.repo в /etc/yum.repos.d с baseurl=..., enabled=1, gpgcheck=0 — или dnf config-manager --add-repo URL)');
+    const nw=names.filter(n=>!pkgs.has(n));names.filter(n=>pkgs.has(n)).forEach(n=>x.o(`Package ${n} is already installed.`));
+    for(const n of nw){pkgs.add(n);const p=PKG[n];if(!p)continue;if(p.svc&&!svc[p.svc[0]])svc[p.svc[0]]={en:0,act:0,d:p.svc[1]};
+      for(const [fp,c] of Object.entries(p.files||{})){mkdirP(dirname(fp));if(!lookup(fp))put(fp,mkf(c))}(p.dirs||[]).forEach(mkdirP)}
+    x.o(nw.length?`Dependencies resolved.\nInstalling:\n${nw.map(n=>'  '+n).join('\n')}\n\nInstalled:\n${nw.map(n=>'  '+n+'.x86_64').join('\n')}\n\nComplete!`:'Dependencies resolved.\nNothing to do.\nComplete!');return}
+  if(sub==='remove'||sub==='erase'){names.forEach(n=>pkgs.delete(n));x.o('Removed:\n'+names.map(n=>'  '+n).join('\n')+'\n\nComplete!');return}
+  if(sub==='list'){x.o('Installed Packages\n'+[...pkgs].sort().map(n=>n.padEnd(30)+'@anaconda').join('\n'));return}
+  if(['search','info','provides','clean','makecache','update','upgrade','check-update'].includes(sub)){x.o(repos().length?'(в симуляторе эта подкоманда ничего не делает)':'Error: There are no enabled repositories');return}
+  fail(`No such command: ${sub||''}. Please use /usr/bin/dnf --help`)};
+C.rpm=(a,x)=>{const {f,rest}=opts(a);if(!f.q)fail('rpm: в симуляторе поддерживается только rpm -q / rpm -qa');
+  if(f.a){x.o([...pkgs].sort().map(n=>n+'-1.0-1.el9.x86_64').join('\n'));return}let c=0;
+  for(const n of rest){if(pkgs.has(n))x.o(n+'-1.0-1.el9.x86_64');else{x.o(`package ${n} is not installed`);c=1}}return c};
+C.systemctl=(a,x)=>{const {f,rest}=opts(a);const sub=rest[0];const units=rest.slice(1).map(u=>u.replace(/\.service$/,''));
+  const get=u=>{const s=svc[u];if(!s)fail(`Failed to ${sub} unit: Unit ${u}.service not found.`,5);return s};
+  const needU=()=>{if(!units.length)fail('Too few arguments.')};
+  switch(sub){
+    case 'enable':case 'disable':needU();units.forEach(u=>{const s=get(u),on=sub==='enable';if(!!s.en!==on){s.en=on?1:0;x.o(on?`Created symlink /etc/systemd/system/multi-user.target.wants/${u}.service → /usr/lib/systemd/system/${u}.service.`:`Removed "/etc/systemd/system/multi-user.target.wants/${u}.service".`)}if(f.now)s.act=on?1:0});return 0;
+    case 'start':case 'restart':case 'reload':case 'try-restart':case 'reload-or-restart':needU();units.forEach(u=>{get(u).act=1});return 0;
+    case 'stop':needU();units.forEach(u=>{get(u).act=0});return 0;
+    case 'is-enabled':{let c=0;units.forEach(u=>{const s=svc[u];x.o(s?(s.en?'enabled':'disabled'):'not-found');if(!s||!s.en)c=1});return c}
+    case 'is-active':{let c=0;units.forEach(u=>{const s=svc[u];x.o(s&&s.act?'active':'inactive');if(!s||!s.act)c=3});return c}
+    case 'status':needU();units.forEach(u=>{const s=get(u);x.o(`${s.act?'●':'○'} ${u}.service - ${s.d}\n     Loaded: loaded (/usr/lib/systemd/system/${u}.service; ${s.en?'enabled':'disabled'}; preset: disabled)\n     Active: ${s.act?'active (running)':'inactive (dead)'}`)});return units.every(u=>svc[u].act)?0:3;
+    case 'daemon-reload':return 0;
+    case 'get-default':x.o('multi-user.target');return 0;
+    case 'set-default':return 0;
+    case 'list-units':case 'list-unit-files':case undefined:x.o(Object.entries(svc).map(([k,s])=>`${(k+'.service').padEnd(26)} ${sub==='list-unit-files'?(s.en?'enabled':'disabled'):'loaded '+(s.act?'active   running':'inactive dead   ')+' '+s.d}`).join('\n'));return 0;
+    default:fail(`Unknown command verb '${sub}'.`)}};
+C['firewall-cmd']=(a,x)=>{const perm=a.includes('--permanent');let done=false;const S=perm?fw.perm:fw.rt,Pp=perm?fw.pp:fw.rp;
+  for(const s of a){const i=s.indexOf('=');const k=i<0?s:s.slice(0,i),v=i<0?'':s.slice(i+1);
+    switch(k){case '--permanent':case '--zone':continue;
+      case '--add-service':S.add(v);done=true;break;case '--remove-service':S.delete(v);done=true;break;
+      case '--add-port':if(!/^\d+(-\d+)?\/(tcp|udp)$/.test(v))fail(`Error: INVALID_PORT: ${v}`);Pp.add(v);done=true;break;
+      case '--remove-port':Pp.delete(v);done=true;break;
+      case '--reload':fw.rt=new Set(fw.perm);fw.rp=new Set(fw.pp);done=true;break;
+      case '--state':x.o('running');return 0;case '--get-default-zone':x.o('public');return 0;
+      case '--list-services':x.o([...S].join(' '));return 0;case '--list-ports':x.o([...Pp].join(' '));return 0;
+      case '--list-all':x.o(`public (active)\n  target: default\n  interfaces: eth0\n  sources: \n  services: ${[...S].join(' ')}\n  ports: ${[...Pp].join(' ')}\n  masquerade: no`);return 0;
+      default:fail(`firewall-cmd: опция ${k} в симуляторе не поддерживается`)}}
+  if(!done)fail('usage: firewall-cmd [--permanent] --add-service=NAME | --add-port=N/tcp | --reload | --list-all',2);x.o('success')};
+C.crontab=(a,x)=>{const {f,rest}=opts(a,'u');const u=f.u||'root';if(!users.some(z=>z.n===u))fail(`crontab: user '${u}' unknown`);const p='/var/spool/cron/'+u;const n=lookup(p);
+  if(f.l){if(!n||!content(n))fail(`no crontab for ${u}`);x.raw(content(n));return}
+  if(f.r){unlink(p);return}
+  const install=t=>{const bad=splitLines(t).map((l,i)=>[l.trim(),i+1]).filter(([l])=>l&&!l.startsWith('#')&&!/^\w+=/.test(l)).filter(([l])=>{const fl=l.split(/\s+/);return fl.length<6||fl.slice(0,5).some(z=>!/^[\d*,\/-]+$|^[a-z]{3}$/i.test(z))});
+    if(bad.length){print(bad.map(([,i])=>`"/tmp/crontab.edit":${i}: bad minute or command`).join('\n')+"\nerrors in crontab file, can't install.",'err');return false}
+    writeFile(p,t,false);const nn=lookup(p);nn.u=users.find(z=>z.n===u).uid;nn.m=0o600;print('crontab: installing new crontab','info');return true};
+  if(f.e){if(sink!==null)return 0;editOpen(p,n?content(n):'',install);return}
+  if(rest[0]){if(!install(rest[0]==='-'?x.in:readArg(rest[0],'crontab')))return 1;return}
+  fail("crontab: usage error: file name or - (for stdin) must be specified\nUsage: crontab [-u user] [-e | -l | -r] [file]")};
+function normPerm(s){s=String(s||'');if(/^[0-7]$/.test(s)){const v=+s;return bstr(v)}return (s.includes('r')?'r':'-')+(s.includes('w')?'w':'-')+(/[xX]/.test(s)?'x':'-')}
+const pbits=p=>(p[0]==='r'?4:0)|(p[1]==='w'?2:0)|(p[2]==='x'?1:0);
+const bstr=b=>(b&4?'r':'-')+(b&2?'w':'-')+(b&1?'x':'-');
+function aclSync(n){const names=Object.keys(n.acl||{});if(!names.length){if(n.acl){n.m=(n.m&~0o70)|(n.aclg<<3);delete n.acl;delete n.aclg}return}
+  let mk=n.aclg;names.forEach(k=>mk|=pbits(n.acl[k]));n.m=(n.m&~0o70)|(mk<<3)}
+C.setfacl=(a,x)=>{let R=false;const ops=[],files=[];
+  for(let i=0;i<a.length;i++){const s=a[i];
+    if(s==='--modify')ops.push(['m',a[++i]]);else if(s==='--remove')ops.push(['x',a[++i]]);else if(s==='--remove-all')ops.push(['b']);
+    else if(/^-[A-Za-z]+$/.test(s)){for(const ch of s.slice(1)){if(ch==='R')R=true;else if(ch==='m'||ch==='x')ops.push([ch,a[++i]]);else if(ch==='b')ops.push(['b']);else if(ch==='k'||ch==='n'||ch==='d')ops.push([ch]);else fail(`setfacl: invalid option -- '${ch}'`,2)}}
+    else files.push(s)}
+  if(!ops.length||!files.length)fail("Usage: setfacl [-bkndRLP] { -m|-M|-x|-X ... } file ...\nTry `setfacl --help' for more information.",2);
+  const apply=n=>{for(const [o,spec] of ops){if(o==='b'){n.acl={};if(n.aclg===undefined)n.aclg=(n.m>>3)&7;aclSync(n);continue}if(o!=='m'&&o!=='x')continue;
+    if(!spec)fail(`setfacl: option requires an argument -- '${o}'`,2);
+    for(const e of spec.split(',')){const parts=e.split(':');let t=parts[0];if(t==='d'||t==='default')continue;t=({user:'u',group:'g',other:'o',mask:'m'})[t]||t;
+      if(!['u','g','o','m'].includes(t))fail(`setfacl: Option -${o}: Invalid argument near character 1`,2);
+      let q=parts[1]||'',p=parts[2];if((t==='o'||t==='m')&&parts.length===2){p=parts[1];q=''}
+      if(o==='m'&&p===undefined)fail(`setfacl: Option -m: Invalid argument near character ${e.length+1}`,2);
+      if(q&&t==='u'&&!userBy(q))fail(`setfacl: Option -${o}: Invalid argument near character 3`,2);
+      if(q&&t==='g'&&!groupBy(q))fail(`setfacl: Option -${o}: Invalid argument near character 3`,2);
+      if(!n.acl){n.acl={};n.aclg=(n.m>>3)&7}
+      if(o==='x'){if(q)delete n.acl[t+':'+q];continue}
+      const perm=normPerm(p);
+      if(q)n.acl[t+':'+q]=perm;else if(t==='u')n.m=(n.m&~0o700)|(pbits(perm)<<6);else if(t==='g')n.aclg=pbits(perm);else if(t==='o')n.m=(n.m&~0o7)|pbits(perm)}
+    aclSync(n)}};
+  let code=0;for(const p of files){const n=lookup(norm(p));if(!n){x.e(`setfacl: ${p}: No such file or directory`);code=1;continue}R?walk(n,apply):apply(n)}return code};
+C.getfacl=(a,x)=>{const files=a.filter(s=>!s.startsWith('-'));if(!files.length)fail('Usage: getfacl [-aceEsRLPtpndvh] file ...',2);let warned=false;
+  files.forEach(p=>{const n=lookup(norm(p));if(!n){x.e(`getfacl: ${p}: No such file or directory`);return}
+    if(p.startsWith('/')&&!warned){x.e("getfacl: Removing leading '/' from absolute path names");warned=true}
+    const L=[`# file: ${norm(p).replace(/^\//,'')}`,`# owner: ${uname(n.u)}`,`# group: ${gname(n.g)}`];
+    if(n.m&0o7000)L.push(`# flags: ${n.m&0o4000?'s':'-'}${n.m&0o2000?'s':'-'}${n.m&0o1000?'t':'-'}`);
+    const ent=Object.entries(n.acl||{}),mask=(n.m>>3)&7,g=n.acl?n.aclg:mask;
+    L.push('user::'+bstr((n.m>>6)&7));
+    ent.filter(([k])=>k[0]==='u').forEach(([k,v])=>{const eff=pbits(v)&mask;L.push(`user:${k.slice(2)}:${v}`+(eff!==pbits(v)?`\t\t#effective:${bstr(eff)}`:''))});
+    L.push('group::'+bstr(g));ent.filter(([k])=>k[0]==='g').forEach(([k,v])=>L.push(`group:${k.slice(2)}:${v}`));
+    if(n.acl)L.push('mask::'+bstr(mask));L.push('other::'+bstr(n.m&7));x.o(L.join('\n')+'\n')})};
+
+const NOEMU=['systemctl','firewall-cmd','nmcli','nmtui','ip','ifconfig','ping','ss','netstat','semanage','restorecon','setenforce','chcon','setsebool','getsebool','sealert','ausearch','dnf','yum','rpm','podman','skopeo','buildah','lvcreate','lvextend','lvresize','lvs','lvdisplay','vgcreate','vgextend','vgs','vgdisplay','pvcreate','pvs','pvdisplay','mount','umount','fdisk','gdisk','parted','mkfs','mkfs.xfs','mkfs.ext4','mkfs.vfat','mkswap','swapon','swapoff','blkid','lsblk','df','du','xfs_growfs','resize2fs','tuned-adm','chronyc','timedatectl','crontab','at','atq','journalctl','ssh','scp','rsync','ssh-keygen','ssh-copy-id','tar','gzip','gunzip','bzip2','xz','zip','unzip','ps','top','kill','killall','pkill','nice','renice','curl','wget','reboot','shutdown','poweroff','grub2-mkconfig','grubby','showmount','exportfs','stratis','visudo','sed','awk','diff','loginctl','localectl','firewalld','setfacl','getfacl','lsof','free','uptime','dd','vdo','sudoedit'];
+
+/* ---------- man pages ---------- */
+const MAN={
+ls:['list directory contents','показать содержимое каталога','ls [OPTION]... [FILE]...',[['-a','do not ignore entries starting with .'],['-l','use a long listing format'],['-d','list directories themselves, not their contents'],['-h','with -l, print sizes like 1K 234M'],['-R','list subdirectories recursively'],['-t','sort by time, newest first'],['-r','reverse order while sorting'],['-Z','print any security context of each file']],['ls -la /etc/skel','ls -ld /common/admin']],
+cd:['change the shell working directory','сменить текущий каталог (встроенная)','cd [dir]',[['-','go to previous directory'],['~','home directory']],['cd /etc','cd -']],
+pwd:['print name of current/working directory','показать текущий каталог','pwd [OPTION]...',[['-P','avoid all symlinks']],['pwd']],
+mkdir:['make directories','создать каталоги','mkdir [OPTION]... DIRECTORY...',[['-p, --parents','no error if existing, make parent directories as needed'],['-m, --mode=MODE','set file mode (as in chmod)'],['-v','print a message for each created directory']],['mkdir -p /data/projects/web','mkdir -m 2770 /shared']],
+rmdir:['remove empty directories','удалить пустые каталоги','rmdir [OPTION]... DIRECTORY...',[['-p','remove DIRECTORY and its ancestors']],['rmdir /tmp/empty']],
+touch:['change file timestamps (creates empty file)','создать пустой файл / обновить время','touch [OPTION]... FILE...',[['-d','use date string instead of current time']],['touch /root/file1 /root/file2']],
+cat:['concatenate files and print on the standard output','вывести содержимое файлов','cat [OPTION]... [FILE]...',[['-n','number all output lines']],['cat /etc/passwd','cat -n /etc/fstab']],
+echo:['display a line of text','вывести строку','echo [-neE] [STRING]...',[['-n','do not output the trailing newline'],['-e','enable interpretation of backslash escapes']],['echo "hello" > /root/file','echo "line2" >> /root/file']],
+cp:['copy files and directories','копировать файлы и каталоги','cp [OPTION]... SOURCE... DIRECTORY',[['-r, -R','copy directories recursively'],['-a','archive: preserve mode, ownership, timestamps, links'],['-p','preserve mode, ownership, timestamps'],['-v','explain what is being done']],['cp /etc/fstab /root/','cp -a /etc/skel /root/skel-copy']],
+mv:['move (rename) files','переместить / переименовать','mv [OPTION]... SOURCE... DIRECTORY',[['-f','do not prompt before overwriting'],['-v','explain what is being done']],['mv /root/a.txt /tmp/b.txt']],
+rm:['remove files or directories','удалить файлы или каталоги','rm [OPTION]... [FILE]...',[['-f','ignore nonexistent files, never prompt'],['-r, -R','remove directories and their contents recursively']],['rm -rf /tmp/olddir']],
+ln:['make links between files','создать жёсткую или символическую ссылку','ln [OPTION]... TARGET LINK_NAME',[['-s','make symbolic links instead of hard links'],['-f','remove existing destination files']],['ln -s /etc/hosts /root/hosts.lnk','ln /root/a /root/a.hard']],
+chmod:['change file mode bits','изменить права доступа','chmod [OPTION]... MODE[,MODE]... FILE...',[['-R','change files and directories recursively'],['MODE','octal (2770) or symbolic [ugoa][+-=][rwxXst]: g+s, o-rwx, u=rwx']],['chmod 2770 /common/admin','chmod g+s,o-rwx /shared','chmod u+x script.sh']],
+chown:['change file owner and group','сменить владельца и группу','chown [OPTION]... [OWNER][:[GROUP]] FILE...',[['-R','operate on files and directories recursively'],['OWNER:GROUP','set both; :GROUP sets only group']],['chown natasha:sysadmins /data','chown -R :devops /shared']],
+chgrp:['change group ownership','сменить группу-владельца','chgrp [OPTION]... GROUP FILE...',[['-R','operate recursively']],['chgrp sysadmins /common/admin']],
+useradd:['create a new user','создать пользователя','useradd [options] LOGIN',[['-u UID','user ID'],['-g GROUP','primary group (name or GID)'],['-G GROUP1[,GROUP2]','supplementary groups'],['-s SHELL','login shell, e.g. /sbin/nologin'],['-d HOME','home directory'],['-c COMMENT','GECOS field'],['-m / -M','create / do not create home directory']],['useradd -u 2001 -G sysadmins natasha','useradd -s /sbin/nologin sarah']],
+usermod:['modify a user account','изменить учётную запись','usermod [options] LOGIN',[['-aG GROUP','append user to supplementary group (keep others)'],['-G GROUPS','set supplementary groups (replaces list!)'],['-g GROUP','change primary group'],['-s SHELL','change login shell'],['-u UID','change user ID'],['-L / -U','lock / unlock password'],['-d DIR -m','move home directory']],['usermod -aG wheel alice','usermod -s /sbin/nologin bob']],
+userdel:['delete a user account and related files','удалить пользователя','userdel [options] LOGIN',[['-r','remove home directory and mail spool'],['-f','force removal']],['userdel -r bob']],
+groupadd:['create a new group','создать группу','groupadd [options] GROUP',[['-g GID','group ID'],['-r','create a system group'],['-f','exit successfully if group exists']],['groupadd -g 5000 sysadmins']],
+groupdel:['delete a group','удалить группу','groupdel GROUP',[],['groupdel devops']],
+groupmod:['modify a group definition','изменить группу','groupmod [options] GROUP',[['-g GID','change group ID'],['-n NEW','rename group']],['groupmod -g 6000 devops']],
+gpasswd:['administer /etc/group','управлять членами группы','gpasswd [option] GROUP',[['-a USER','add user to group'],['-d USER','remove user from group'],['-M U1,U2','set the list of members']],['gpasswd -a alice devops']],
+passwd:['update user\'s authentication tokens','задать пароль пользователю','passwd [options] [LOGIN]',[['--stdin','read new password from stdin'],['-l / -u','lock / unlock the password'],['-S','report password status']],['echo redhat | passwd --stdin natasha']],
+chage:['change user password expiry information','срок действия пароля','chage [options] LOGIN',[['-M DAYS','maximum days between password changes'],['-m DAYS','minimum days'],['-W DAYS','warning days'],['-E DATE','account expiration date (YYYY-MM-DD)'],['-d 0','force password change at next login'],['-l','show account aging information']],['chage -M 90 natasha','chage -d 0 alice']],
+id:['print real and effective user and group IDs','показать UID, GID и группы','id [OPTION]... [USER]',[['-u','print only the user ID'],['-g','print only the group ID'],['-G','print all group IDs'],['-n','print names instead of numbers']],['id natasha','id -Gn alice']],
+groups:['print the groups a user is in','показать группы пользователя','groups [USER]...',[],['groups natasha']],
+whoami:['print effective user name','кто я','whoami',[],['whoami']],
+getent:['get entries from administrative database','получить запись из passwd/group','getent DATABASE [KEY]',[['passwd','user accounts'],['group','groups']],['getent passwd natasha','getent group sysadmins']],
+head:['output the first part of files','первые строки файла','head [OPTION]... [FILE]...',[['-n N','print the first N lines']],['head -n 5 /etc/passwd']],
+tail:['output the last part of files','последние строки файла','tail [OPTION]... [FILE]...',[['-n N','output the last N lines'],['-n +N','output starting with line N']],['tail -n 3 /var/log/messages']],
+wc:['print newline, word, and byte counts','посчитать строки/слова/байты','wc [OPTION]... [FILE]...',[['-l','lines'],['-w','words'],['-c','bytes']],['wc -l /etc/passwd','grep bash /etc/passwd | wc -l']],
+grep:['print lines that match patterns','найти строки по шаблону','grep [OPTION]... PATTERNS [FILE]...',[['-i','ignore case'],['-v','invert match'],['-n','prefix line number'],['-c','count matching lines'],['-r','recursive'],['-l','print only names of files with matches'],['-w','match whole words'],['-E','extended regex'],['^ / $','start / end of line']],['grep ich /usr/share/dict/words > /root/lines','grep -v "^#" /etc/login.defs']],
+sort:['sort lines of text files','сортировка строк','sort [OPTION]... [FILE]...',[['-r','reverse'],['-n','numeric sort'],['-u','unique'],['-t SEP -k N','sort by field N']],['sort -t: -k3 -n /etc/passwd']],
+uniq:['report or omit repeated lines','убрать повторы подряд','uniq [OPTION]... [INPUT]',[['-c','prefix lines by count'],['-d','only duplicated lines']],['sort file | uniq -c']],
+cut:['remove sections from each line of files','вырезать поля из строк','cut OPTION... [FILE]...',[['-d DELIM','field delimiter'],['-f LIST','select fields, e.g. 1,3 or 1-3']],['cut -d: -f1 /etc/passwd']],
+tr:['translate or delete characters','заменить/удалить символы','tr [OPTION]... SET1 [SET2]',[['-d','delete characters in SET1'],['-s','squeeze repeats']],['echo hello | tr a-z A-Z']],
+tee:['read from stdin and write to stdout and files','записать вывод в файл и на экран','tee [OPTION]... [FILE]...',[['-a','append']],['grep root /etc/passwd | tee /root/out']],
+find:['search for files in a directory hierarchy','поиск файлов','find [path...] [expression]',[['-name PATTERN','file name (quote wildcards: "*.conf")'],['-type f|d|l','file type'],['-user NAME','owned by user'],['-group NAME','owned by group'],['-perm MODE','exact; -MODE all bits; /MODE any bit (e.g. -4000 SUID)'],['-size +10M','size'],['-empty','empty file/dir'],['-maxdepth N','descend at most N levels'],['-exec CMD {} \\;','run CMD for every match']],['find / -user harry -type f -exec cp {} /root/found/ \\;','find /etc -name "*.conf"','find / -perm -4000 -type f']],
+stat:['display file or file system status','подробности о файле','stat [OPTION]... FILE...',[],['stat /common/admin']],
+tree:['list contents of directories in a tree-like format','дерево каталогов','tree [-a] [directory]',[['-a','all files']],['tree /home']],
+file:['determine file type','определить тип файла','file FILE...',[],['file /root/hosts.lnk']],
+man:['an interface to the system reference manuals','справочное руководство','man [section] page | man -k keyword',[['-k WORD','search the short descriptions (= apropos)']],['man useradd','man -k password']],
+apropos:['search the manual page names and descriptions','поиск по описаниям man','apropos keyword',[],['apropos group']],
+help:['display information about builtin commands','справка по встроенным командам bash','help [pattern]',[],['help cd']],
+history:['display the command history list','история команд','history [-c]',[['-c','clear the history']],['history']],
+which:['shows the full path of commands','путь к команде','which COMMAND...',[],['which useradd']],
+type:['display information about command type','тип команды','type NAME...',[],['type cd']],
+hostnamectl:['control the system hostname','имя хоста','hostnamectl [set-hostname NAME]',[['set-hostname NAME','set static hostname']],['hostnamectl set-hostname server1.example.com']],
+hostname:['show or set the system\'s host name','показать имя хоста','hostname [-s] [NAME]',[['-s','short name']],['hostname']],
+uname:['print system information','информация о системе','uname [-a|-r|-n]',[['-a','all'],['-r','kernel release']],['uname -r']],
+umask:['display or set file mode mask','маска прав','umask [mode]',[],['umask']],
+vim:['Vi IMproved, a programmer\'s text editor','редактор (в тренажёре — окно редактирования)','vim FILE',[],['vim /etc/hosts']],
+nano:['Nano\'s ANOther editor','простой редактор (в тренажёре — окно редактирования)','nano FILE',[],['nano /root/notes.txt']],
+less:['opposite of more (pager)','постраничный просмотр','less FILE',[],['less /etc/passwd']],
+date:['print or set the system date and time','дата и время','date',[],['date']],
+clear:['clear the terminal screen','очистить экран','clear',[],['clear']],
+systemctl:['control the systemd system and service manager','управление службами','systemctl COMMAND [UNIT...]',[['enable --now UNIT','enable at boot and start now'],['start | stop | restart UNIT','change runtime state'],['status UNIT','show state'],['is-enabled / is-active UNIT','query state'],['disable UNIT','do not start at boot']],['systemctl enable --now httpd','systemctl status vsftpd']],
+'firewall-cmd':['firewalld command line client','настройка межсетевого экрана','firewall-cmd [--permanent] OPTION',[['--add-service=NAME','open a service (http, ftp, nfs...)'],['--add-port=PORT/tcp','open a port'],['--permanent','write to permanent config (needs --reload)'],['--reload','load permanent config into runtime'],['--list-all','show zone settings']],['firewall-cmd --permanent --add-service=http','firewall-cmd --reload']],
+dnf:['package manager','установка пакетов (yum = dnf)','dnf [options] COMMAND [PKG...]',[['install -y PKG','install packages'],['remove PKG','remove packages'],['repolist','list enabled repositories'],['config-manager --add-repo URL','create a .repo file for URL'],['list installed','list installed packages']],['dnf config-manager --add-repo http://server/repo','dnf install -y vsftpd']],
+yum:['package manager (alias of dnf)','то же, что dnf','yum [options] COMMAND [PKG...]',[['install -y PKG','install packages']],['yum install -y httpd']],
+rpm:['RPM package manager','запрос установленных пакетов','rpm -q PKG | rpm -qa',[['-q PKG','is the package installed?'],['-qa','list all installed packages']],['rpm -q vsftpd']],
+crontab:['maintain crontab files for individual users','задания cron пользователя','crontab [-u user] {-e | -l | -r | FILE}',[['-e','edit the crontab'],['-l','list the crontab'],['-r','remove the crontab'],['-u USER','operate on USER\'s crontab'],['FORMAT','minute hour day-of-month month day-of-week command'],['example','23 14 * * * /bin/echo hiya   (every day at 14:23)']],['crontab -e -u natasha','crontab -l -u natasha']],
+setfacl:['set file access control lists','задать ACL (права для отдельных пользователей)','setfacl [-bR] {-m|-x} ACL_SPEC FILE...',[['-m u:USER:rw-','grant USER read+write'],['-m u:USER:---','deny USER any access'],['-m g:GROUP:r-x','permissions for a group'],['-x u:USER','remove the entry'],['-b','remove all ACL entries'],['-R','recursive']],['setfacl -m u:natasha:rw- /var/tmp/fstab','setfacl -m u:harry:--- /var/tmp/fstab']],
+getfacl:['get file access control lists','показать ACL','getfacl FILE...',[],['getfacl /var/tmp/fstab']]};
+function manPage(k){const [en,ru,syn,op,ex]=MAN[k];const H=k.toUpperCase()+'(1)';
+  return `${H.padEnd(24)}User Commands${H.padStart(24)}\n\nNAME\n       ${k} - ${en}\n       (${ru})\n\nSYNOPSIS\n       ${syn}\n`+
+  (op.length?`\nOPTIONS\n${op.map(([o,d])=>`       ${o}\n              ${d}`).join('\n')}\n`:'')+
+  `\nEXAMPLES\n${ex.map(e=>'       '+e).join('\n')}\n`}
+function helpText(k){const [en,,syn,op]=MAN[k];return `Usage: ${syn}\n${en.charAt(0).toUpperCase()+en.slice(1)}.\n\n${op.map(([o,d])=>`  ${o.padEnd(22)}${d}`).join('\n')}`}
+
+/* ================= checks ================= */
+function runChecks(list){return list.map(c=>{const t=(tokenize(c)||[]).filter(z=>!z.op).map(z=>z.w);const k=(t[0]||'').toLowerCase(),r=t.slice(1);let ok=false;
+  const P=r[0]?norm(r[0],'/'):'/';const n=lookup(P);const raw=lookup(P,false);const u=users.find(z=>z.n===r[0]);const g=groups.find(z=>z.n===r[0]);
+  switch(k){
+    case 'dir':ok=!!n&&n.t==='d';break;case 'file':ok=!!n&&n.t==='f';break;case 'exists':ok=!!raw;break;case 'nofile':case 'absent':ok=!raw;break;
+    case 'link':ok=!!raw&&raw.t==='l'&&(!r[1]||norm(raw.to,dirname(P))===norm(r[1],'/'));break;
+    case 'perm':ok=!!n&&(n.m&0o7777)===parseInt(r[1],8);break;
+    case 'owner':{const [us,gs]=(r[1]||'').split(':');ok=!!n&&(!us||n.u===(userBy(us)||{}).uid)&&(!gs||n.g===(groupBy(gs)||{}).gid);break}
+    case 'contains':ok=!!n&&n.t==='f'&&content(n).includes(r.slice(1).join(' '));break;
+    case 'notcontains':ok=!!n&&n.t==='f'&&!content(n).includes(r.slice(1).join(' '));break;
+    case 'user':ok=!!u;break;case 'nouser':ok=!u;break;case 'group':ok=!!g;break;case 'nogroup':ok=!g;break;
+    case 'uid':ok=!!u&&u.uid===+r[1];break;case 'gid':ok=!!g&&g.gid===+r[1];break;
+    case 'ingroup':{const G=groups.find(z=>z.n===r[1]);ok=!!u&&!!G&&(G.m.includes(u.n)||u.gid===G.gid);break}
+    case 'notingroup':{const G=groups.find(z=>z.n===r[1]);ok=!!u&&(!G||(!G.m.includes(u.n)&&u.gid!==G.gid));break}
+    case 'primary':{const G=groups.find(z=>z.n===r[1]);ok=!!u&&!!G&&u.gid===G.gid;break}
+    case 'shell':ok=!!u&&u.sh===r[1];break;case 'home':ok=!!u&&u.home===r[1];break;
+    case 'locked':ok=!!u&&(u.pw||'').startsWith('!');break;case 'password':ok=!!u&&!!u.pw&&!u.pw.startsWith('!');break;
+    case 'pkg':ok=pkgs.has(r[0]);break;case 'enabled':ok=!!svc[r[0]]&&!!svc[r[0]].en;break;case 'active':ok=!!svc[r[0]]&&!!svc[r[0]].act;break;
+    case 'fw':ok=(fw.perm.has(r[0])&&fw.rt.has(r[0]))||(fw.pp.has(r[0])&&fw.rp.has(r[0]));break;
+    case 'acl':{const e=n&&n.acl&&n.acl[r[1]];ok=!!e&&e===normPerm(r[2]);break}
+    case 'noexec':ok=!!n&&!(n.m&0o111);break;case 'othersread':ok=!!n&&!!(n.m&0o4);break;
+    case 'anyfile':{const t=r.slice(1).join(' ');ok=!!n&&n.t==='d'&&Object.values(n.c).some(c=>c.t==='f'&&content(c).includes(t));break}
+    case 'cron':{const nn=lookup('/var/spool/cron/'+r[0]);const spec=(r[1]||'').trim().split(/\s+/).join(' '),cmd=r.slice(2).join(' ');
+      ok=!!nn&&splitLines(content(nn)).some(l=>{const fl=l.trim().split(/\s+/);return !l.trim().startsWith('#')&&fl.slice(0,5).join(' ')===spec&&fl.slice(5).join(' ').includes(cmd)});break}
+    case 'maxdays':ok=!!u&&u.max===+r[1];break;case 'hostname':ok=hostName===r[0];break;
+    default:return {ok:false,label:'неизвестная проверка: '+c}}
+  return {ok,label:chkLabel(k,r)||c}})}
+function chkLabel(k,r){const a=r[0]||'',b=r.slice(1).join(' ');return ({dir:`каталог ${a} существует`,file:`файл ${a} существует`,exists:`${a} существует`,nofile:`${a} не существует`,absent:`${a} не существует`,
+  link:`${a} — символическая ссылка${b?' на '+b:''}`,perm:`права ${a} = ${b}`,owner:`владелец ${a}: ${b}`,contains:`${a} содержит «${b}»`,notcontains:`${a} не содержит «${b}»`,
+  user:`пользователь ${a} существует`,nouser:`пользователя ${a} нет`,group:`группа ${a} существует`,nogroup:`группы ${a} нет`,uid:`UID ${a} = ${b}`,gid:`GID ${a} = ${b}`,
+  ingroup:`${a} входит в группу ${b}`,notingroup:`${a} не входит в группу ${b}`,primary:`основная группа ${a} — ${b}`,shell:`оболочка ${a} — ${b}`,home:`домашний каталог ${a} — ${b}`,
+  locked:`пароль ${a} заблокирован`,pkg:`пакет ${a} установлен`,enabled:`служба ${a} включена при загрузке`,active:`служба ${a} запущена`,fw:`${a} открыт в firewall (permanent и runtime)`,
+  acl:`ACL ${a}: ${r[1]||''} = ${normPerm(r[2])}`,noexec:`${a} никто не может исполнять`,othersread:`остальные могут читать ${a}`,anyfile:`в ${a} есть файл с «${b}»`,cron:`cron ${a}: «${r[1]||''}» → ${r.slice(2).join(' ')}`,password:`у ${a} задан пароль`,maxdays:`макс. срок пароля ${a} = ${b} дн.`,hostname:`имя хоста ${a}`})[k]}
+
+/* ================= questions ================= */
+const SAMPLE=`Question 1 of 30
+Configure your host name, IP address, gateway and DNS.
+Host name: station.domain40.example.com
+IP Address: 172.24.40.40/24
+Gateway: 172.24.40.1
+DNS: 172.24.40.1
+SOLUTION: hostnamectl set-hostname station.domain40.example.com
+nmcli connection show
+nmcli connection modify "System eth0" ipv4.method manual ipv4.addresses 172.24.40.40/24 ipv4.gateway 172.24.40.1 ipv4.dns 172.24.40.1
+nmcli connection up "System eth0"
+CHECK: hostname station.domain40.example.com
+EXPLANATION: В симуляторе проверяется только имя хоста. Сеть через nmcli отрабатывайте на VM (имя подключения смотрите в nmcli connection show).
+
+Question 2 of 30
+Add 3 users: harry, natasha, tom.
+The additional group of the two users harry and natasha is the admin group. The user tom's login shell should be non-interactive.
+SOLUTION: groupadd admin
+useradd -G admin harry
+useradd -G admin natasha
+useradd -s /sbin/nologin tom
+CHECK: ingroup harry admin; ingroup natasha admin; shell tom /sbin/nologin; notingroup tom admin
+
+Question 3 of 30
+Create a directory under /home named admins. Its group must be the admin group. Group members can read and write, other users are not allowed to access it. Files created inside must also belong to the admin group.
+SETUP: groupadd admin
+SOLUTION: mkdir /home/admins
+chgrp admin /home/admins
+chmod 2770 /home/admins
+CHECK: dir /home/admins; owner /home/admins :admin; perm /home/admins 2770
+EXPLANATION: 2 = setgid (новые файлы наследуют группу каталога), 770 = rwx для владельца и группы, ничего для остальных.
+
+Question 4 of 30
+Configure a task: run the command "echo hello" at 14:23 every day.
+SOLUTION: crontab -e
+23 14 * * * echo hello
+CHECK: cron root "23 14 * * *" echo hello
+EXPLANATION: Формат строки: минута час день месяц день_недели команда.
+
+Question 5 of 30
+Find the files owned by harry and copy them to the directory /opt/dir.
+SETUP: useradd harry; touch /tmp/harry.txt /var/tmp/harry.log; chown harry /tmp/harry.txt /var/tmp/harry.log
+SOLUTION: mkdir -p /opt/dir
+find / -user harry -type f -exec cp -a {} /opt/dir/ \\;
+CHECK: file /opt/dir/harry.txt; file /opt/dir/harry.log
+
+Question 6 of 30
+Find the lines that contain "abcde" in the file /etc/testfile and write them to /tmp/testfile, keeping the same order as in /etc/testfile.
+SETUP: echo -e "line abcde one\\nnothing here\\nsecond abcde line\\nlast line" > /etc/testfile
+SOLUTION: grep abcde /etc/testfile > /tmp/testfile
+CHECK: contains /tmp/testfile line abcde one; contains /tmp/testfile second abcde line; notcontains /tmp/testfile nothing here
+
+Question 7 of 30
+Create a 2G swap partition which is activated automatically at boot. It must not affect the original swap partition.
+SOLUTION: lsblk
+fdisk /dev/vdb        (n → p → Enter → Enter → +2G → t → 82 → w)
+partprobe
+mkswap /dev/vdb1
+blkid /dev/vdb1       → в /etc/fstab:  UUID=...  swap  swap  defaults  0 0
+swapon -a
+swapon -s
+EXPLANATION: Диски и разделы — только на VM.
+
+Question 8 of 30
+Create a user named alex with user ID 1234 and password alex111.
+SOLUTION: useradd -u 1234 alex
+echo alex111 | passwd --stdin alex
+CHECK: user alex; uid alex 1234; password alex
+
+Question 9 of 30
+Install an FTP server and allow anonymous download from /var/ftp/pub. (You need to configure yum to point to the existing file server first.)
+SOLUTION: vim /etc/yum.repos.d/base.repo
+[base]
+name=base
+baseurl=http://server.example.com/repo
+enabled=1
+gpgcheck=0
+dnf install -y vsftpd
+vim /etc/vsftpd/vsftpd.conf      → anonymous_enable=YES
+systemctl enable --now vsftpd
+firewall-cmd --permanent --add-service=ftp
+firewall-cmd --reload
+CHECK: anyfile /etc/yum.repos.d baseurl; pkg vsftpd; contains /etc/vsftpd/vsftpd.conf anonymous_enable=YES; enabled vsftpd; active vsftpd; fw ftp
+EXPLANATION: В симуляторе подойдёт любой baseurl. Без репозитория dnf выдаст ошибку, как на реальной системе.
+
+Question 10 of 30
+Configure an HTTP server that can be accessed through http://station.domain40.example.com. Download the page from http://ip/dir/example.html and publish it as the start page.
+SETUP: echo -e "[base]\\nname=base\\nbaseurl=http://server.example.com/repo\\nenabled=1\\ngpgcheck=0" > /etc/yum.repos.d/base.repo
+SOLUTION: dnf install -y httpd
+wget -O /var/www/html/index.html http://ip/dir/example.html
+systemctl enable --now httpd
+firewall-cmd --permanent --add-service=http
+firewall-cmd --reload
+CHECK: pkg httpd; file /var/www/html/index.html; enabled httpd; active httpd; fw http
+EXPLANATION: wget в симуляторе не работает (нет сети). Создайте /var/www/html/index.html через nano.
+
+Question 11 of 30
+Configure your host to authenticate accounts via LDAP. User ldapuser40 must be able to log in with the password "password". The certificate can be downloaded from http://ip/dir/ldap.crt. The user has no home directory until autofs is configured (next question).
+SOLUTION: dnf install -y sssd sssd-ldap oddjob-mkhomedir
+wget -O /etc/openldap/certs/ldap.crt http://ip/dir/ldap.crt
+vim /etc/sssd/sssd.conf   (ldap_uri, ldap_search_base, ldap_tls_cacert=/etc/openldap/certs/ldap.crt)
+chmod 600 /etc/sssd/sssd.conf
+authselect select sssd --force
+systemctl enable --now sssd
+getent passwd ldapuser40
+EXPLANATION: Нужен настоящий LDAP-сервер. Отрабатывается только на стенде/VM.
+
+Question 12 of 30
+Configure autofs so that after login ldapuser40 gets the home directory shared as /rhome/ldapuser40 from 172.24.40.10. Other LDAP users must also get their home directories.
+SETUP: echo -e "[base]\\nname=base\\nbaseurl=http://server.example.com/repo\\nenabled=1\\ngpgcheck=0" > /etc/yum.repos.d/base.repo
+SOLUTION: dnf install -y autofs
+vim /etc/auto.master      → /rhome   /etc/auto.ldap
+vim /etc/auto.ldap        → *   -rw,sync   172.24.40.10:/rhome/&
+systemctl enable --now autofs
+CHECK: pkg autofs; contains /etc/auto.master /rhome; anyfile /etc 172.24.40.10:/rhome/; enabled autofs; active autofs
+
+Question 13 of 30
+Configure the system to synchronize time with 172.24.40.10.
+SOLUTION: vim /etc/chrony.conf     → server 172.24.40.10 iburst   (строку pool закомментировать)
+systemctl restart chronyd
+systemctl enable chronyd
+chronyc sources -v
+CHECK: contains /etc/chrony.conf server 172.24.40.10; enabled chronyd; active chronyd
+
+Question 14 of 30
+Change the size of the logical volume vo from 190M to 300M. The acceptable range is 280M–320M. (The logical volume is already mounted.)
+SOLUTION: lvs
+vgs                      (есть ли свободное место)
+lvextend -r -L 300M /dev/<vg>/vo
+df -h
+EXPLANATION: LVM — только на VM. Ключ -r сразу расширяет файловую систему.
+
+Question 15 of 30
+Create a volume group with 16M physical extents. Create a logical volume "lv" of 50 extents in it, format it as ext4 and mount it automatically under /mnt/data.
+SOLUTION: pvcreate /dev/vdb1
+vgcreate -s 16M vg0 /dev/vdb1
+lvcreate -l 50 -n lv vg0
+mkfs.ext4 /dev/vg0/lv
+mkdir /mnt/data
+echo "/dev/vg0/lv /mnt/data ext4 defaults 0 0" >> /etc/fstab
+mount -a
+EXPLANATION: Только на VM.
+
+Question 16 of 30
+Upgrade the kernel to the provided version, make the new kernel the default one, and keep the old kernel available.
+SOLUTION: dnf install -y kernel      (или rpm -ivh kernel-*.rpm — не rpm -U!)
+grubby --default-kernel
+grubby --set-default /boot/vmlinuz-<новая версия>
+EXPLANATION: Только на VM. install, а не update/upgrade через rpm -U, чтобы старое ядро осталось.
+
+Question 17 of 30
+Create a 512M partition, format it as ext4 and mount it automatically under /mnt/data at boot.
+SOLUTION: fdisk /dev/vdb      (n → p → +512M → w)
+partprobe
+mkfs.ext4 /dev/vdb2
+mkdir -p /mnt/data
+blkid /dev/vdb2     → в /etc/fstab:  UUID=...  /mnt/data  ext4  defaults  0 0
+mount -a
+EXPLANATION: Только на VM.
+
+Question 18 of 30
+Create a volume group with 8M extents. Create a logical volume lvshare of 50 extents, format as ext4 and mount automatically under /mnt/data. The size should be between 380M and 400M.
+SOLUTION: pvcreate /dev/vdb1
+vgcreate -s 8M vg1 /dev/vdb1
+lvcreate -l 50 -n lvshare vg1
+mkfs.ext4 /dev/vg1/lvshare
+mkdir -p /mnt/data
+echo "/dev/vg1/lvshare /mnt/data ext4 defaults 0 0" >> /etc/fstab
+mount -a
+EXPLANATION: Только на VM. 50 × 8M = 400M.
+
+Question 19 of 30
+Download ftp://192.168.0.254/pub/boot.iso to /root and mount it automatically under /media/cdrom at boot.
+SOLUTION: wget -P /root ftp://192.168.0.254/pub/boot.iso
+mkdir -p /media/cdrom
+echo "/root/boot.iso /media/cdrom iso9660 loop,defaults 0 0" >> /etc/fstab
+mount -a
+EXPLANATION: Только на VM.
+
+Question 20 of 30
+Add the group admin with gid=600.
+SOLUTION: groupadd -g 600 admin
+CHECK: group admin; gid admin 600
+
+Question 21 of 30
+Add user user1 with uid=601 and password redhat. The user's login shell should be non-interactive.
+SOLUTION: useradd -u 601 -s /sbin/nologin user1
+echo redhat | passwd --stdin user1
+CHECK: user user1; uid user1 601; shell user1 /sbin/nologin; password user1
+
+Question 22 of 30
+Add users user2 and user3. Their additional group is admin. Password: redhat.
+SETUP: groupadd -g 600 admin
+SOLUTION: useradd -G admin user2
+useradd -G admin user3
+echo redhat | passwd --stdin user2
+echo redhat | passwd --stdin user3
+CHECK: ingroup user2 admin; ingroup user3 admin; password user2; password user3
+
+Question 23 of 30
+Copy /etc/fstab to /var/tmp and name it admin. user1 can read, write and modify it, while user2 has no permissions.
+SETUP: useradd user1; useradd user2
+SOLUTION: cp /etc/fstab /var/tmp/admin
+setfacl -m u:user1:rw- /var/tmp/admin
+setfacl -m u:user2:--- /var/tmp/admin
+getfacl /var/tmp/admin
+CHECK: file /var/tmp/admin; acl /var/tmp/admin u:user1 rw-; acl /var/tmp/admin u:user2 ---
+
+Question 24 of 30
+Configure a task: run the command echo "file" at 14:23 every day.
+SOLUTION: crontab -e
+23 14 * * * echo "file"
+CHECK: cron root "23 14 * * *" echo
+
+Question 25 of 30
+Configure a default software repository for your system. The repository is available at http://server.domain11.example.com/pub/x86_64/Server.
+SOLUTION: vim /etc/yum.repos.d/local.repo
+[local]
+name=local
+baseurl=http://server.domain11.example.com/pub/x86_64/Server
+enabled=1
+gpgcheck=0
+(или: dnf config-manager --add-repo http://server.domain11.example.com/pub/x86_64/Server)
+dnf repolist
+CHECK: anyfile /etc/yum.repos.d server.domain11.example.com/pub/x86_64/Server
+
+Question 26 of 30
+Adjust the size of the logical volume vo so that its file system is 290M. Keep the data intact. A size between 270M and 320M is acceptable.
+SOLUTION: lvs
+lvresize -r -L 290M /dev/<vg>/vo
+df -h
+EXPLANATION: Только на VM.
+
+Question 27 of 30
+Create the following user, group and group membership:
+- group adminuser
+- user natasha with adminuser as a supplementary group
+- user harry with adminuser as a supplementary group
+- user sarah without access to an interactive shell, not a member of adminuser
+The password of natasha, harry and sarah is redhat.
+SOLUTION: groupadd adminuser
+useradd -G adminuser natasha
+useradd -G adminuser harry
+useradd -s /sbin/nologin sarah
+echo redhat | passwd --stdin natasha
+echo redhat | passwd --stdin harry
+echo redhat | passwd --stdin sarah
+CHECK: group adminuser; ingroup natasha adminuser; ingroup harry adminuser; shell sarah /sbin/nologin; notingroup sarah adminuser; password natasha; password harry; password sarah
+
+Question 28 of 30
+Copy /etc/fstab to /var/tmp/fstab and configure its permissions:
+- the owner is root, the group is root
+- the file cannot be executed by anyone
+- natasha can read and write it
+- harry can neither read nor write it
+- all other users (present and future) can read it
+SETUP: useradd natasha; useradd harry
+SOLUTION: cp /etc/fstab /var/tmp/fstab
+chown root:root /var/tmp/fstab
+chmod a-x /var/tmp/fstab
+setfacl -m u:natasha:rw- /var/tmp/fstab
+setfacl -m u:harry:--- /var/tmp/fstab
+getfacl /var/tmp/fstab
+CHECK: owner /var/tmp/fstab root:root; noexec /var/tmp/fstab; othersread /var/tmp/fstab; acl /var/tmp/fstab u:natasha rw-; acl /var/tmp/fstab u:harry ---
+
+Question 29 of 30
+User natasha must have a cron job that runs /bin/echo hiya every day at 14:23 local time.
+SETUP: useradd natasha
+SOLUTION: crontab -e -u natasha
+23 14 * * * /bin/echo hiya
+CHECK: cron natasha "23 14 * * *" echo hiya
+
+Question 30 of 30
+Create a shared directory /home/admins:
+- it belongs to group adminuser
+- members of adminuser can read and write in it
+- files created inside automatically get group adminuser
+SETUP: groupadd adminuser
+SOLUTION: mkdir /home/admins
+chgrp adminuser /home/admins
+chmod 2770 /home/admins
+CHECK: dir /home/admins; owner /home/admins :adminuser; perm /home/admins 2770`;
+
+function hash(s){let h=5381;for(let i=0;i<s.length;i++)h=((h*33)^s.charCodeAt(i))>>>0;return h.toString(36)}
+const QS=/^\s*(?:(?:question|вопрос)(?:\s*(?:no\.?|№|#)?\s*[:.]?\s*\d+(?:\s+(?:of|из)\s+\d+)?)?\s*[:.)]?(?=\s|$)|q\s*\d*\s*[:.)](?=\s|$)|\d{1,4}\s*[.)](?=\s|$)|#{2,3}(?=\s))\s*(.*)$/i;
+const KW=/^\s*(correct answers?|правильный ответ|answers?|ответ|solution|решение|check|проверка|setup|подготовка|explanation|пояснение|объяснение)\s*[:：]\s*(.*)$/i;
+const OPT=/^\s*\(?([a-hA-H])[.)]\s+(.+)$/;
+const MARK=/\s*(\*|\(correct\)|\(верно\)|✓|✔)\s*$/i;
+function fin(q){const text=q.text.replace(/\n{3,}/g,'\n\n').trim();const opts=q.opts.map(s=>s.trim());let correct=[...q.correct];let ans=(q.ans||'').replace(/^\n+|\s+$/g,'');
+  if(opts.length&&!correct.length&&ans){const a=ans.trim();let m;
+    if(/^[A-H]{1,8}$/i.test(a))correct=[...a.toUpperCase()].map(c=>c.charCodeAt(0)-65);
+    else if((m=/^([A-H](?:\s*(?:,|;|&|\/|and|и|\s)\s*[A-H])*)(?=$|[\s.):-])/i.exec(a)))correct=(m[1].match(/[A-H]/gi)||[]).map(c=>c.toUpperCase().charCodeAt(0)-65);
+    else{const i=opts.findIndex(o=>o.toLowerCase()===a.toLowerCase());if(i>=0)correct=[i]}
+    correct=[...new Set(correct)].filter(i=>i<opts.length)}
+  const setup=Array.isArray(q.setup)?q.setup.join('\n'):(q.setup||'');
+  return {id:hash(text+'|'+opts.join('|')),text,opts,correct,ans,checks:q.checks||[],setup,expl:(q.expl||'').trim()}}
+function fromJson(o){if(!o||typeof o!=='object')return null;const text=o.question||o.q||o.text||o.prompt||'';if(!text)return null;
+  let opts=o.options||o.choices||o.answers_list||[];if(!Array.isArray(opts))opts=Object.values(opts);opts=opts.map(String);
+  const a=o.answer??o.correct??o.correct_answer;let correct=[],ans=o.solution||'';
+  if(typeof a==='number')correct=[a];else if(Array.isArray(a))correct=a.map(v=>typeof v==='number'?v:String(v).toUpperCase().charCodeAt(0)-65);else if(a!=null){if(opts.length)ans=String(a);else ans=ans||String(a)}
+  let checks=o.check||o.checks||[];if(typeof checks==='string')checks=checks.split(/;|\n/);
+  return fin({text,opts,correct,ans,checks:checks.map(s=>s.trim()).filter(Boolean),setup:o.setup||'',expl:o.explanation||''})}
+function parse(txt){txt=String(txt||'').replace(/\r/g,'').replace(/^﻿/,'').trim();if(!txt)return [];
+  if(/^[[{]/.test(txt)){try{let j=JSON.parse(txt);if(!Array.isArray(j))j=j.questions||[];return j.map(fromJson).filter(Boolean)}catch(e){}}
+  const out=[];let q=null,sec='q',blank=false;
+  const flush=()=>{if(q&&(q.text.trim()||q.opts.length))out.push(fin(q));q=null};
+  const neu=t=>{flush();q={text:t||'',opts:[],correct:[],ans:'',checks:[],setup:[],expl:''};sec='q'};
+  const addChk=v=>v.split(';').map(s=>s.trim()).filter(Boolean).forEach(s=>q.checks.push(s));
+  for(let line of txt.split('\n')){
+    line=line.replace(/^\s*\S?(?=(?:Question|QUESTION|Вопрос)\s*(?:NO\.?\s*)?[:#№]?\s*\d)/,'').replace(/\s+-\s*$/,'');
+    if(/^\s*simulation\s*-?\s*$/i.test(line))continue;
+    if(/^\s*(-{3,}|={3,})\s*$/.test(line)){flush();blank=false;continue}
+    if(!line.trim()){blank=true;if(q&&sec==='q'&&q.text)q.text+='\n';continue}
+    const m=QS.exec(line);
+    if(m&&!(q&&sec==='ans'&&!blank&&/^\s*\d/.test(line))){neu(m[1]);blank=false;continue}
+    const k=KW.exec(line);
+    if(k){if(!q)neu('');const key=k[1].toLowerCase(),v=k[2];
+      if(/check|провер/.test(key)){sec='chk';addChk(v)}else if(/setup|подгот/.test(key)){sec='setup';if(v.trim())q.setup.push(v)}
+      else if(/expl|поясн|объясн/.test(key)){sec='expl';q.expl+=v}else{sec='ans';q.ans+=(q.ans?'\n':'')+v}
+      blank=false;continue}
+    if(!q){neu(line.trim());blank=false;continue}
+    if(sec==='q'){const o=OPT.exec(line);
+      if(o){let t=o[2].trim();if(MARK.test(t)){q.correct.push(q.opts.length);t=t.replace(MARK,'')}q.opts.push(t)}
+      else q.text+=(q.text&&!q.text.endsWith('\n')?'\n':'')+line.trim()}
+    else if(blank)neu(line.trim());
+    else if(sec==='ans')q.ans+='\n'+line;else if(sec==='chk')addChk(line);else if(sec==='setup')q.setup.push(line);else q.expl+=' '+line.trim();
+    blank=false}
+  flush();return out}
+
+/* ================= app state & UI ================= */
+let Q=LS.get('lt.qs2',null);if(!Array.isArray(Q)||!Q.length)Q=parse(SAMPLE);
+let P=LS.get('lt.prog',{});let mode='order',queue=[],pos=0,search='',curIdx=-1;
+const save=()=>{LS.set('lt.qs2',Q);LS.set('lt.prog',P)};
+const card=$('#card'),list=$('#list'),tin=$('#tin');
+function buildQueue(keep){let idx=Q.map((_,i)=>i);const s=search.toLowerCase();
+  if(s)idx=idx.filter(i=>Q[i].text.toLowerCase().includes(s));
+  if(mode==='new')idx=idx.filter(i=>!P[Q[i].id]);if(mode==='wrong')idx=idx.filter(i=>P[Q[i].id]&&P[Q[i].id].s==='bad');
+  if(mode==='random')for(let i=idx.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[idx[i],idx[j]]=[idx[j],idx[i]]}
+  queue=idx;pos=keep&&queue.includes(curIdx)?queue.indexOf(curIdx):0}
+function renderTop(){let ok=0,bad=0;for(const q of Q){const p=P[q.id];if(p&&p.s==='ok')ok++;else if(p&&p.s==='bad')bad++}const N=Q.length||1;
+  $('#barOk').style.width=ok/N*100+'%';$('#barBad').style.width=bad/N*100+'%';
+  $('#progTxt').textContent=`${ok} верно · ${bad} с ошибками · ${Q.length-ok-bad} не решено (всего ${Q.length})`;$('#cnt').textContent=queue.length}
+function renderList(){list.innerHTML=queue.map((i,k)=>{const q=Q[i],p=P[q.id];const first=q.text.split('\n')[0]||'(без текста)';
+  return `<li><button data-k="${k}" class="${p?p.s:''}${k===pos?' cur':''}"><b>${i+1}</b><span>${esc(first)}</span><i></i></button></li>`}).join('');
+  const c=list.querySelector('.cur');if(c){const t=c.offsetTop;if(t<list.scrollTop||t>list.scrollTop+list.clientHeight-44)list.scrollTop=t-80}}
+function setStatus(q,s){P[q.id]={s,n:((P[q.id]||{}).n||0)+1};save();renderTop();renderList()}
+function statusTag(q){const p=P[q.id];return p?(p.s==='ok'?'<span class="tag ok">Решено верно</span>':'<span class="tag bad">Была ошибка</span>'):'<span class="tag">Новый</span>'}
+function newEnv(q,silentMsg){resetEnv();if(q&&q.setup){sink='';for(const l of q.setup.split('\n'))if(l.trim())runLine(l);sink=null}
+  linesEl.textContent='';lastCode=0;
+  if(!silentMsg)print(q?`Среда для вопроса ${curIdx+1} готова. Справка: man <команда>, <команда> --help, help, man -k <слово>. Файлы: nano <файл>. Tab — автодополнение, Tab Tab — список вариантов.`:'Тренажёр готов. Попробуйте: ls -l /etc, man useradd, help','info');
+  updPrompt()}
+function open(k){if(!queue.length){curIdx=-1;renderCard();return}pos=Math.max(0,Math.min(k,queue.length-1));const prev=curIdx;curIdx=queue[pos];
+  if(prev!==curIdx&&(Q[curIdx].opts.length===0||prev===-1))newEnv(Q[curIdx]);renderCard();renderList()}
+function renderCard(){
+  if(curIdx<0||!Q[curIdx]){card.innerHTML=`<div class="empty"><p>${Q.length?'В этом режиме вопросов нет. Выберите другой режим вверху.':'Вопросов пока нет.'}</p><button class="btn primary" data-a="import">Загрузить вопросы</button></div>`;return}
+  const q=Q[curIdx],mc=q.opts.length>0,multi=q.correct.length>1;
+  let body;
+  if(mc)body=`<div class="opts">${q.opts.map((o,k)=>`<button class="opt" data-o="${k}"><b>${'ABCDEFGH'[k]}</b><span>${esc(o)}</span></button>`).join('')}</div>
+    <div class="cacts">${multi?`<button class="btn primary" data-a="mcgo">Ответить (выберите ${q.correct.length})</button>`:''}${!q.correct.length?'<button class="btn" data-a="sol">Показать ответ</button>':''}</div>`;
+  else body=`<p class="hint">Выполните задание в терминале ниже. ${q.checks.length?'Затем нажмите «Проверить» — тренажёр проверит состояние системы.':'Автопроверки нет (обычно это диски, LVM, сеть, LDAP — их полноценно отрабатывают на VM): решите, сравните с решением и отметьте результат.'}</p>
+    <div class="cacts">${q.checks.length?'<button class="btn primary" data-a="check">Проверить</button>':''}<button class="btn" data-a="sol">Показать решение</button>
+    ${q.checks.length?'':'<button class="btn" data-a="self-ok">✓ Справился</button><button class="btn" data-a="self-bad">✗ Ошибся</button>'}<button class="btn ghost" data-a="reset">Начать заново</button></div>`;
+  card.innerHTML=`<div class="chead"><span class="num">Вопрос ${curIdx+1} <small>из ${Q.length}</small></span><span class="tag">${mc?(multi?'Тест, несколько ответов':'Тест'):'Практика в терминале'}</span>${statusTag(q)}</div>
+    <div class="qtext">${esc(q.text)}</div>${body}<div class="res" id="res"></div>
+    <div class="nav"><button class="btn" data-a="prev" ${pos<=0?'disabled':''}>← Назад</button><span style="align-self:center;color:var(--mute);font-size:14px">${pos+1} / ${queue.length}</span><button class="btn primary" data-a="next" ${pos>=queue.length-1?'disabled':''}>Дальше →</button></div>`}
+function showRes(html){$('#res').innerHTML=html}
+function solHtml(q){const parts=[];if(q.opts.length&&q.correct.length)parts.push(`<p class="verdict">Правильный ответ: ${q.correct.map(i=>'ABCDEFGH'[i]).join(', ')}</p>`);
+  if(q.ans&&!(q.opts.length&&/^[A-H](\W*[A-H])*\W*$/i.test(q.ans.trim())))parts.push(`<pre class="sol">${esc(q.ans)}</pre>`);
+  if(q.expl)parts.push(`<p style="margin:10px 0 0">${esc(q.expl)}</p>`);
+  return parts.join('')||'<p class="hint">Решение для этого вопроса не указано.</p>'}
+function answerMC(sel){const q=Q[curIdx];const right=q.correct;
+  card.querySelectorAll('.opt').forEach(b=>{const k=+b.dataset.o;b.disabled=true;b.classList.remove('sel');if(right.includes(k))b.classList.add('right');else if(sel.includes(k))b.classList.add('wrong')});
+  if(!right.length){showRes(`<p class="hint">Правильный ответ в файле не указан.</p>${solHtml(q)}<div class="cacts" style="margin-top:10px"><button class="btn" data-a="self-ok">✓ Я ответил верно</button><button class="btn" data-a="self-bad">✗ Ошибся</button></div>`);return}
+  const ok=sel.length===right.length&&sel.every(k=>right.includes(k));setStatus(q,ok?'ok':'bad');
+  card.querySelector('[data-a=mcgo]')?.remove();
+  showRes(`<p class="verdict ${ok?'ok':'bad'}">${ok?'Верно!':'Неверно.'}</p>${solHtml(q)}`)}
+card.addEventListener('click',e=>{const o=e.target.closest('.opt');const q=Q[curIdx];
+  if(o&&!o.disabled){const k=+o.dataset.o;if(q.correct.length>1)o.classList.toggle('sel');else answerMC([k]);return}
+  const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
+  if(a==='import')openImport();
+  else if(a==='next')open(pos+1);else if(a==='prev')open(pos-1);
+  else if(a==='mcgo'){const sel=[...card.querySelectorAll('.opt.sel')].map(z=>+z.dataset.o);if(!sel.length)return;answerMC(sel)}
+  else if(a==='sol')showRes(solHtml(q)+(q.checks.length||q.opts.length?'':'<p class="hint" style="margin-top:10px">Отметьте результат кнопками выше.</p>'));
+  else if(a==='self-ok'||a==='self-bad'){setStatus(q,a==='self-ok'?'ok':'bad');renderCard();showRes(`<p class="verdict ${a==='self-ok'?'ok':'bad'}">${a==='self-ok'?'Отмечено как решённое.':'Отмечено как ошибка — вопрос попадёт в режим «Только ошибки».'}</p>`)}
+  else if(a==='reset'){newEnv(q);showRes('')}
+  else if(a==='check'){const r=runChecks(q.checks);const ok=r.every(z=>z.ok);setStatus(q,ok?'ok':'bad');
+    card.querySelector('.chead .tag:last-child').outerHTML=statusTag(q);
+    showRes(`<p class="verdict ${ok?'ok':'bad'}">${ok?'Всё верно! Задание выполнено.':'Пока не всё выполнено:'}</p><ul>${r.map(z=>`<li class="${z.ok?'y':'n'}">${esc(z.label)}</li>`).join('')}</ul>`)}});
+list.addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(b){open(+b.dataset.k);if(innerWidth<900)$('#listBox').open=false}});
+$('#mode').addEventListener('change',e=>{mode=e.target.value;buildQueue(false);renderTop();open(0)});
+$('#search').addEventListener('input',e=>{search=e.target.value.trim();buildQueue(true);renderTop();renderList()});
+document.querySelectorAll('.tkey').forEach(b=>{b.addEventListener('pointerdown',e=>e.preventDefault());b.addEventListener('click',()=>{tin.dispatchEvent(new KeyboardEvent('keydown',{key:b.dataset.key,bubbles:true,cancelable:true}));tin.focus()})});
+$('#btnReset').addEventListener('click',()=>{newEnv(curIdx>=0&&!Q[curIdx].opts.length?Q[curIdx]:null);tin.focus()});
+
+/* ---------- terminal input ---------- */
+function updPrompt(){$('#prompt').textContent=`[root@${hostName.split('.')[0]} ${cwd==='/root'?'~':basename(cwd)}]# `}
+tout.addEventListener('click',()=>{if(!getSelection().toString())tin.focus({preventScroll:true})});
+tin.addEventListener('keydown',e=>{if(e.key!=='Tab')lastTab=null;
+  if(e.key==='Enter'){const v=tin.value;tin.value='';print($('#prompt').textContent+v,'cmd');if(v.trim()){hist.push(v);hpos=hist.length;runLine(v)}updPrompt();tout.scrollTop=tout.scrollHeight;e.preventDefault()}
+  else if(e.key==='ArrowUp'){if(hpos>0){hpos--;tin.value=hist[hpos]}e.preventDefault()}
+  else if(e.key==='ArrowDown'){if(hpos<hist.length){hpos++;tin.value=hist[hpos]||''}e.preventDefault()}
+  else if(e.key==='Tab'){e.preventDefault();complete()}
+  else if(e.key==='l'&&e.ctrlKey){linesEl.textContent='';e.preventDefault()}
+  else if(e.key==='c'&&e.ctrlKey&&!tin.value.slice(tin.selectionStart,tin.selectionEnd)){print($('#prompt').textContent+tin.value+'^C','cmd');tin.value='';e.preventDefault()}});
+let lastTab=null;
+const FWOPT=['--permanent','--add-service=','--remove-service=','--add-port=','--remove-port=','--reload','--list-all','--list-services','--list-ports','--state','--zone=','--get-default-zone'];
+const FWSVC=['http','https','ftp','ssh','nfs','mountd','rpc-bind','samba','dns','ntp','mysql','cockpit','dhcpv6-client'];
+const cmdNames=()=>[...new Set([...Object.keys(C),...NOEMU])].sort();
+const pick=(list,word,suf=' ',head='')=>list.filter(k=>(head+k).startsWith(word)).map(k=>head+k+suf);
+function pathCands(word,dirsOnly){const w=word.replace(/^~(?=\/|$)/,'~');const i=w.lastIndexOf('/');const pre=i>=0?w.slice(0,i+1):'';const base=w.slice(i+1);
+  const d=lookup(norm(pre||'.'));if(!d||d.t!=='d')return [];
+  return Object.keys(d.c).filter(k=>k.startsWith(base)&&(base.startsWith('.')||!k.startsWith('.'))).sort()
+    .map(k=>{const n=lookup(norm(pre+k));return pre+k+(n&&n.t==='d'?'/':' ')}).filter(c=>!dirsOnly||c.endsWith('/'))}
+function candidates(seg,word){
+  if(!seg.length)return word.includes('/')?pathCands(word):pick(cmdNames(),word);
+  const cmd=seg[0],prev=seg[seg.length-1],nonOpt=seg.slice(1).filter(a=>!a.startsWith('-'));
+  const U=users.map(u=>u.n).sort(),G=groups.map(g=>g.n).sort();
+  if(cmd==='firewall-cmd'){const m=/^(--(?:add|remove)-service=)(.*)$/.exec(word);if(m)return pick(FWSVC,word,' ',m[1]);
+    return FWOPT.filter(o=>o.startsWith(word)).map(o=>o+(o.endsWith('=')?'':' '))}
+  if(word.startsWith('-')&&MAN[cmd]){const fl=[...new Set(MAN[cmd][3].flatMap(([o])=>o.match(/--?[A-Za-z][\w-]*=?/g)||[]))].sort();
+    return fl.filter(f=>f.startsWith(word)).map(f=>f+(f.endsWith('=')?'':' '))}
+  if(['useradd','usermod'].includes(cmd)&&/^-(a?G|g)$/.test(prev)){const i=word.lastIndexOf(',');return pick(G,word,' ',word.slice(0,i+1))}
+  if(['useradd','usermod'].includes(cmd)&&prev==='-s')return pick(['/bin/bash','/bin/sh','/sbin/nologin','/usr/bin/bash'],word);
+  if((cmd==='crontab'&&prev==='-u')||(cmd==='gpasswd'&&/^-[ad]$/.test(prev)))return pick(U,word);
+  if(cmd==='find'){if(prev==='-user')return pick(U,word);if(prev==='-group')return pick(G,word);if(prev==='-type')return pick(['f','d','l'],word)}
+  if(cmd==='setfacl'&&/^-[A-Za-z]*[mx]$/.test(prev)){const m=/^((?:u|g|user|group):)([^:]*)$/.exec(word);if(m)return pick(m[1][0]==='u'?U:G,word,':',m[1]);
+    return pick(['u:','g:','o::','m::'],word,'')}
+  switch(cmd){
+    case 'sudo':return candidates(seg.slice(1),word);
+    case 'man':return pick(Object.keys(MAN).sort(),word);
+    case 'help':return pick(BUILTIN.filter(b=>MAN[b]),word);
+    case 'which':case 'type':case 'whatis':case 'info':case 'apropos':return pick(cmdNames(),word);
+    case 'systemctl':return nonOpt.length?pick(Object.keys(svc).sort(),word):pick(['daemon-reload','disable','enable','get-default','is-active','is-enabled','list-unit-files','list-units','reload','restart','set-default','start','status','stop'],word);
+    case 'dnf':case 'yum':{if(!nonOpt.length)return pick(['clean','config-manager','info','install','list','makecache','reinstall','remove','repolist','search','update','upgrade'],word);
+      if(/^(re)?install$/.test(nonOpt[0]))return pick([...new Set([...Object.keys(PKG),'autofs','bzip2','chrony','container-tools','cronie','nfs-utils','podman','tar','vim-enhanced'])].filter(n=>!pkgs.has(n)).sort(),word);
+      if(/^(remove|erase)$/.test(nonOpt[0]))return pick([...pkgs].sort(),word);return []}
+    case 'rpm':return pick([...pkgs].sort(),word);
+    case 'hostnamectl':return nonOpt.length?[]:pick(['set-hostname','status'],word);
+    case 'usermod':case 'userdel':case 'passwd':case 'id':case 'groups':case 'chage':case 'su':return pick(U,word);
+    case 'groupdel':case 'groupmod':case 'gpasswd':return pick(G,word);
+    case 'chgrp':if(!nonOpt.length)return pick(G,word);break;
+    case 'chown':if(!nonOpt.length){const i=word.indexOf(':');return i>=0?pick(G,word,' ',word.slice(0,i+1)):pick(U,word)}break;
+    case 'getent':if(!nonOpt.length)return pick(['group','passwd','shadow'],word);return pick(nonOpt[0]==='group'?G:U,word);
+    case 'cd':case 'rmdir':return pathCands(word,true)}
+  return pathCands(word)}
+function complete(){const v=tin.value,at=tin.selectionStart,before=v.slice(0,at);const word=/(\S*)$/.exec(before)[1];
+  let seg=before.slice(0,before.length-word.length).trim().split(/\s+/).filter(Boolean);
+  const sep=Math.max(...['|',';','&&','||'].map(s=>seg.lastIndexOf(s)));if(sep>=0)seg=seg.slice(sep+1);
+  let cands=[];try{cands=candidates(seg,word)}catch(e){cands=[]}
+  cands=[...new Set(cands)];
+  if(!cands.length){lastTab=null;return}
+  const common=cands.reduce((p,c)=>{let j=0;while(j<p.length&&p[j]===c[j])j++;return p.slice(0,j)});
+  const put=rep=>{tin.value=before.slice(0,before.length-word.length)+rep+v.slice(at);const np=before.length-word.length+rep.length;tin.setSelectionRange(np,np)};
+  if(cands.length===1){put(cands[0]);lastTab=null;return}
+  if(common.length>word.length){put(common);lastTab=null;return}
+  if(lastTab===v){const k=Math.max(...['/','=',':',','].map(ch=>word.lastIndexOf(ch)));
+    print($('#prompt').textContent+v,'cmd');print(cands.map(c=>c.slice(k+1).trim()||c.trim()).join('  '));lastTab=null}
+  else lastTab=v}
+
+/* ---------- editor ---------- */
+let edPath=null,edCb=null;const ed=$('#ed'),edText=$('#edText');
+function editOpen(abs,txt,cb){edPath=abs;edCb=cb||null;$('#edTitle').textContent='Редактор: '+abs;edText.value=txt;ed.hidden=false;setTimeout(()=>edText.focus(),0)}
+function edClose(saveIt){if(saveIt&&edPath&&edCb){let t=edText.value;if(t&&!t.endsWith('\n'))t+='\n';try{edCb(t)}catch(e){print(e.message,'err')}}
+  else if(saveIt&&edPath){let t=edText.value;if(t&&!t.endsWith('\n'))t+='\n';try{writeFile(edPath,t,false);print(`"${edPath}" ${splitLines(t).length}L, ${t.length}B written`,'info')}catch(e){print(e.message,'err')}}
+  ed.hidden=true;edPath=null;edCb=null;updPrompt();tin.focus()}
+$('#edSave').onclick=()=>edClose(true);$('#edCancel').onclick=()=>edClose(false);
+edText.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='s'){e.preventDefault();edClose(true)}else if(e.key==='Escape')edClose(false);else if(e.key==='Tab'){e.preventDefault();const s=edText.selectionStart;edText.setRangeText('\t',s,edText.selectionEnd,'end')}});
+
+/* ---------- import ---------- */
+const imp=$('#imp'),impText=$('#impText');
+function openImport(){imp.hidden=false;updParse();setTimeout(()=>impText.focus(),0)}
+function updParse(){const r=parse(impText.value);const mc=r.filter(q=>q.opts.length).length,ck=r.filter(q=>!q.opts.length&&q.checks.length).length;
+  $('#parseInfo').textContent=r.length?`Распознано: ${r.length} — тестовых ${mc}, практических ${r.length-mc} (с автопроверкой ${ck}).`+(r.filter(q=>q.opts.length&&!q.correct.length).length?` Без указанного ответа: ${r.filter(q=>q.opts.length&&!q.correct.length).length}.`:''):'Распознано: 0'}
+impText.addEventListener('input',updParse);
+$('#file').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{impText.value=r.result;updParse()};r.readAsText(f)});
+function applyQs(list,add){if(!list.length){$('#parseInfo').textContent='Не удалось распознать ни одного вопроса — проверьте формат (раскройте «Формат вопросов»).';return}
+  if(add){const have=new Set(Q.map(q=>q.id));Q=Q.concat(list.filter(q=>!have.has(q.id)))}else Q=list;
+  save();imp.hidden=true;impText.value='';curIdx=-1;mode='order';$('#mode').value='order';buildQueue(false);renderTop();open(0)}
+$('#impReplace').onclick=()=>applyQs(parse(impText.value),false);
+$('#impAdd').onclick=()=>applyQs(parse(impText.value),true);
+$('#impSample').onclick=()=>applyQs(parse(SAMPLE),false);
+$('#impProg').onclick=()=>{P={};save();buildQueue(true);renderTop();renderList();renderCard();$('#impProg').textContent='Прогресс сброшен'};
+$('#impClose').onclick=()=>{imp.hidden=true};
+$('#btnImport').onclick=openImport;
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!imp.hidden)imp.hidden=true});
+
+/* ---------- start ---------- */
+resetEnv();buildQueue(false);renderTop();
+if(innerWidth<900)$('#listBox').open=false;
+open(0);
+window.__sim={runLine,resetEnv,runChecks,parse,get fs(){return fs},get users(){return users},get groups(){return groups},setSink(v){sink=v},getSink(){return sink}};
+}
+</script>
+</body>
+</html>
