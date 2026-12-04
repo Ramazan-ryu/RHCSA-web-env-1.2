@@ -234,7 +234,8 @@ ru:{
     fstab:a=>`${a} монтируется автоматически (есть в /etc/fstab)`, swap:a=>`добавлен подкачки ≥ ${a} МиБ (активен и постоянный)`,
     selinux:a=>`SELinux в режиме ${a||'enforcing'}`, sebool:(a,b,r)=>`переключатель ${a} = ${r[1]||'on'}`,
     target:a=>`цель по умолчанию — ${(a||'').replace(/\.target$/,'')}.target`, atjob:(a,b,r)=>`задание at: ${r.join(' ')}`,
-    repo:(a,b,r)=>`настроен репозиторий${r[0]?' ('+r[0]+')':''}`},
+    repo:(a,b,r)=>`настроен репозиторий${r[0]?' ('+r[0]+')':''}`,
+    ip4addr:a=>`задан статический IPv4-адрес ${a}`, ip4gw:a=>`шлюз по умолчанию ${a}`, ip4dns:a=>`DNS-сервер ${a}`, ip4method:a=>`метод IPv4 — ${a||'manual'}`},
   why:{
     dir:r=>{const n=lookup(norm(r[0],'/'),false);return !n?`${r[0]} не существует`:n.t!=='d'?`${r[0]} существует, но это не каталог`:''},
     file:r=>{const n=lookup(norm(r[0],'/'),false);return !n?`${r[0]} не существует`:n.t!=='f'?`${r[0]} существует, но это не файл`:''},
@@ -317,7 +318,8 @@ en:{
     fstab:a=>`${a} mounts automatically (present in /etc/fstab)`, swap:a=>`extra swap ≥ ${a} MiB added (active and persistent)`,
     selinux:a=>`SELinux in ${a||'enforcing'} mode`, sebool:(a,b,r)=>`boolean ${a} = ${r[1]||'on'}`,
     target:a=>`default target is ${(a||'').replace(/\.target$/,'')}.target`, atjob:(a,b,r)=>`at job: ${r.join(' ')}`,
-    repo:(a,b,r)=>`a software repository is configured${r[0]?' ('+r[0]+')':''}`},
+    repo:(a,b,r)=>`a software repository is configured${r[0]?' ('+r[0]+')':''}`,
+    ip4addr:a=>`static IPv4 address ${a} is set`, ip4gw:a=>`default gateway ${a}`, ip4dns:a=>`DNS server ${a}`, ip4method:a=>`IPv4 method is ${a||'manual'}`},
   why:{
     dir:r=>{const n=lookup(norm(r[0],'/'),false);return !n?`${r[0]} does not exist`:n.t!=='d'?`${r[0]} exists but is not a directory`:''},
     file:r=>{const n=lookup(norm(r[0],'/'),false);return !n?`${r[0]} does not exist`:n.t!=='f'?`${r[0]} exists but is not a file`:''},
@@ -351,7 +353,7 @@ let lang=LS.get('lt.lang','ru'); if(!STR[lang])lang='ru';
 function t(k,...a){let s=(STR[lang]&&STR[lang][k]);if(s===undefined)s=STR.ru[k];if(s===undefined)return k;return typeof s==='function'?s(...a):s}
 
 /* ================= virtual system ================= */
-let svc,pkgs,fw,fs,users,groups,blk,jlog=[],selinux='enforcing',sebools,atjobs,bootTarget='multi-user',repl=null,fstabDirty=false,cwd='/root',oldpwd='/root',lastCode=0,hostName='server1.example.com';
+let svc,pkgs,fw,fs,users,groups,blk,net,jlog=[],selinux='enforcing',sebools,atjobs,bootTarget='multi-user',repl=null,fstabDirty=false,cwd='/root',oldpwd='/root',lastCode=0,hostName='server1.example.com';
 const hist=[];let hpos=0;
 const now=()=>Date.now();
 const mkd=(m=0o755,u=0,g=0)=>({t:'d',m,u,g,c:{},mt:now()});
@@ -414,6 +416,7 @@ function resetEnv(){
   fw={perm:new Set(['ssh','dhcpv6-client','cockpit']),rt:new Set(['ssh','dhcpv6-client','cockpit']),pp:new Set(),rp:new Set()};
   selinux='enforcing';sebools={httpd_enable_homedirs:false,httpd_can_network_connect:false,ftpd_full_access:false,use_nfs_home_dirs:false,samba_enable_home_dirs:false};
   atjobs=[];bootTarget='multi-user';jlog=[];repl=null;fstabDirty=false;
+  net={conns:[{name:'System eth0',uuid:genUuid(),device:'eth0',type:'ethernet',autoconnect:true,active:true,method:'auto',addresses:[],gateway:'',dns:[]}]};
   blk={disks:{
       vda:{size:20*GIB,label:'msdos',parts:[
         {name:'vda1',size:1*GIB,fstype:'xfs',uuid:'7c1a0000-b007-b007-b007-000000000001',part:'83',label:''},
@@ -1142,7 +1145,75 @@ C.tar=(a,x)=>{let fl='';const rest=[];for(const w of a){if(w.startsWith('--')){(
   if(fl.includes('x')){const n=lookup(norm(file));if(!n)fail(`tar: ${file}: Cannot open: No such file or directory`);if(fl.includes('v'))(n.tar||[]).forEach(m=>x.o(m));return 0}
   fail('tar: You must specify one of the -Acdtrux, --delete or --test-label options')};
 
-const NOEMU=['systemctl','firewall-cmd','nmcli','nmtui','ip','ifconfig','ping','ss','netstat','semanage','restorecon','setenforce','chcon','setsebool','getsebool','sealert','ausearch','dnf','yum','rpm','podman','skopeo','buildah','lvcreate','lvextend','lvresize','lvs','lvdisplay','vgcreate','vgextend','vgs','vgdisplay','pvcreate','pvs','pvdisplay','mount','umount','fdisk','gdisk','parted','mkfs','mkfs.xfs','mkfs.ext4','mkfs.vfat','mkswap','swapon','swapoff','blkid','lsblk','df','du','xfs_growfs','resize2fs','tuned-adm','chronyc','timedatectl','crontab','at','atq','journalctl','ssh','scp','rsync','ssh-keygen','ssh-copy-id','tar','gzip','gunzip','bzip2','xz','zip','unzip','ps','top','kill','killall','pkill','nice','renice','curl','wget','reboot','shutdown','poweroff','grub2-mkconfig','grubby','showmount','exportfs','stratis','visudo','sed','awk','diff','loginctl','localectl','firewalld','setfacl','getfacl','lsof','free','uptime','dd','vdo','sudoedit'];
+/* ================= NetworkManager (nmcli / nmtui / ip) ================= */
+function nmFind(name){if(!name)return net.conns.find(c=>c.active)||net.conns[0];return net.conns.find(c=>c.name===name)||net.conns.find(c=>c.device===name)||net.conns.find(c=>c.name.toLowerCase()===String(name).toLowerCase())}
+function nmResolvSync(){const dns=[];net.conns.forEach(c=>c.dns.forEach(d=>{if(!dns.includes(d))dns.push(d)}));const body=dns.length?dns.map(d=>'nameserver '+d).join('\n')+'\n':'';const f=lookup('/etc/resolv.conf');if(f){if(f.gen)delete f.gen;f.d=body}else writeFile('/etc/resolv.conf',body)}
+function nmSetKey(c,key,val){key=(key||'').toLowerCase();val=val==null?'':val;
+  if(key==='ipv4.method'){c.method=(val==='manual')?'manual':'auto';if(c.method==='auto'){c.addresses=[];c.gateway=''}return}
+  if(key==='ipv4.addresses'||key==='ipv4.address'){c.addresses=val.split(',').map(s=>s.trim()).filter(Boolean);c.method='manual';return}
+  if(key==='+ipv4.addresses'){val.split(',').map(s=>s.trim()).filter(Boolean).forEach(a=>{if(!c.addresses.includes(a))c.addresses.push(a)});return}
+  if(key==='ipv4.gateway'){c.gateway=val;return}
+  if(key==='ipv4.dns'){c.dns=val.split(/[, ]+/).filter(Boolean);nmResolvSync();return}
+  if(key==='+ipv4.dns'){val.split(/[, ]+/).filter(Boolean).forEach(d=>{if(!c.dns.includes(d))c.dns.push(d)});nmResolvSync();return}
+  if(key==='connection.autoconnect'){c.autoconnect=/^(yes|true|1)$/i.test(val);return}}
+function nmShowConn(c,x){x.o([`connection.id:             ${c.name}`,`connection.uuid:           ${c.uuid}`,`connection.type:           802-3-ethernet`,`connection.interface-name: ${c.device}`,`connection.autoconnect:    ${c.autoconnect?'yes':'no'}`,`ipv4.method:               ${c.method}`,`ipv4.addresses:            ${c.addresses.join(', ')||'--'}`,`ipv4.gateway:              ${c.gateway||'--'}`,`ipv4.dns:                  ${c.dns.join(', ')||'--'}`,`GENERAL.STATE:             ${c.active?'activated':'--'}`].join('\n'))}
+C.nmcli=(a,x)=>{a=a.filter(s=>s!=='-t'&&s!=='--terse');const obj=(a[0]||'general').toLowerCase(),sub=(a[1]||'').toLowerCase();
+  const is=(full,...al)=>obj===full||al.includes(obj);
+  if(is('general','g','gen')){if(sub==='hostname'){if(a[2]!==undefined){hostName=a[2];logStore('hostname set to '+hostName,'NetworkManager')}else x.o(hostName);return 0}
+    x.o('STATE      CONNECTIVITY  WIFI-HW  WIFI     WWAN-HW  WWAN\nconnected  full          enabled  enabled  enabled  enabled');return 0}
+  if(is('networking','n','net')){x.o('enabled');return 0}
+  if(is('device','d','dev')){if(sub===''||sub==='status'){x.o('DEVICE  TYPE      STATE         CONNECTION\n'+net.conns.map(c=>`${c.device.padEnd(8)}${c.type.padEnd(10)}${(c.active?'connected':'disconnected').padEnd(14)}${c.active?c.name:'--'}`).join('\n')+'\nlo      loopback  unmanaged     --');return 0}
+    if(sub==='show'){const c=nmFind(a[2]);if(!c){x.e('Error: Device not found.');return 10}nmShowConn(c,x);return 0}
+    x.o('');return 0}
+  if(is('connection','c','con')){
+    if(sub===''||sub==='show'||sub==='s'){const name=a[2];
+      if(name&&name!=='--active'){const c=nmFind(name);if(!c){x.e(`Error: ${name} - no such connection profile.`);return 10}nmShowConn(c,x);return 0}
+      const list=name==='--active'?net.conns.filter(c=>c.active):net.conns;
+      x.o('NAME         UUID                                  TYPE      DEVICE\n'+list.map(c=>`${c.name.padEnd(13)}${c.uuid.padEnd(38)}${c.type.padEnd(10)}${c.active?c.device:'--'}`).join('\n'));return 0}
+    if(sub==='mod'||sub==='modify'){const c=nmFind(a[2]);if(!c){x.e(`Error: unknown connection '${a[2]}'.`);return 10}
+      for(let i=3;i<a.length;i+=2)nmSetKey(c,a[i],a[i+1]);logStore(`connection '${c.name}' modified`,'NetworkManager');return 0}
+    if(sub==='up'){const c=nmFind(a[2]);if(!c){x.e(`Error: unknown connection '${a[2]}'.`);return 10}c.active=true;logStore(`connection '${c.name}' activated`,'NetworkManager');x.o('Connection successfully activated (D-Bus active path: /org/freedesktop/NetworkManager/ActiveConnection/1)');return 0}
+    if(sub==='down'){const c=nmFind(a[2]);if(c)c.active=false;x.o('Connection successfully deactivated');return 0}
+    if(sub==='add'){x.o('Connection added.');return 0}
+    x.e('Usage: nmcli connection { show | modify | up | down } ...');return 2}
+  x.e('Usage: nmcli { general | networking | device | connection } COMMAND');return 2};
+C.ip=(a,x)=>{const o=(a[0]||'').toLowerCase();
+  if(o==='a'||o==='addr'||o==='address'){let out='1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 state UNKNOWN\n    inet 127.0.0.1/8 scope host lo';let i=2;
+    net.conns.forEach(c=>{out+=`\n${i}: ${c.device}: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 state ${c.active?'UP':'DOWN'}`;
+      if(c.method==='manual')c.addresses.forEach(ad=>out+=`\n    inet ${ad} scope global ${c.device}`);
+      else if(c.active)out+=`\n    inet (assigned by DHCP) scope global dynamic ${c.device}`;i++});
+    x.o(out);return 0}
+  if(o==='r'||o==='route'){const lines=[];net.conns.forEach(c=>{if(c.gateway)lines.unshift(`default via ${c.gateway} dev ${c.device} proto static`);
+    c.addresses.forEach(ad=>{const parts=ad.split('/');const pfx=parts[1]||'24';const oc=parts[0].split('.');const netbase=(+pfx>=24?oc.slice(0,3).join('.')+'.0':oc.slice(0,2).join('.')+'.0.0');lines.push(`${netbase}/${pfx} dev ${c.device} proto kernel scope link`)})});
+    x.o(lines.join('\n')||'(no routes)');return 0}
+  if(o==='l'||o==='link'){x.o('1: lo: <LOOPBACK,UP,LOWER_UP>\n'+net.conns.map((c,i)=>`${i+2}: ${c.device}: <BROADCAST,MULTICAST,UP,LOWER_UP>`).join('\n'));return 0}
+  x.o('Usage: ip { address | route | link } ...');return 0};
+function startNmtui(){const ru=lang==='ru';
+  const L=ru?{title:'NetworkManager TUI',menu:'\n  1) Изменить соединение\n  2) Активировать соединение\n  3) Задать имя хоста\n  q) Выход\n',pick:'Выбор: ',bye:'Выход из nmtui.',editq:'Какое соединение изменить? (номер, Enter — отмена): ',method:n=>`Метод IPv4: 1) automatic  2) manual  [сейчас: ${n}]: `,addr:'Адрес IPv4 (CIDR, напр. 192.168.4.10/24): ',gw:'Шлюз (Enter — пропустить): ',dns:'DNS (Enter — пропустить): ',save:'Сохранить изменения? (y/n): ',saved:'✓ Соединение сохранено.',cancelled:'Отменено.',actq:'Какое соединение активировать? (номер, Enter — отмена): ',act:n=>`✓ Соединение «${n}» активировано.`,hn:'Новое имя хоста: ',hnset:n=>`✓ Имя хоста: ${n}`,bad:'Неверный выбор.'}
+    :{title:'NetworkManager TUI',menu:'\n  1) Edit a connection\n  2) Activate a connection\n  3) Set system hostname\n  q) Quit\n',pick:'Choose: ',bye:'Leaving nmtui.',editq:'Which connection to edit? (number, Enter to cancel): ',method:n=>`IPv4 method: 1) automatic  2) manual  [now: ${n}]: `,addr:'IPv4 address (CIDR, e.g. 192.168.4.10/24): ',gw:'Gateway (Enter to skip): ',dns:'DNS (Enter to skip): ',save:'Save changes? (y/n): ',saved:'✓ Connection saved.',cancelled:'Cancelled.',actq:'Which connection to activate? (number, Enter to cancel): ',act:n=>`✓ Connection "${n}" activated.`,hn:'New hostname: ',hnset:n=>`✓ Hostname: ${n}`,bad:'Invalid choice.'};
+  const R={done:false,stage:'menu',prompt:L.pick,out:()=>{}};
+  const connList=()=>net.conns.map((c,i)=>`  ${i+1}) ${c.name} (${c.device})`).join('\n');
+  const showMenu=()=>{R.out(L.title+'\n'+L.menu);R.stage='menu';R.prompt=L.pick};
+  R._intro=L.title+'\n'+L.menu;
+  R.feed=line=>{line=(line||'').trim();const say=s=>R.out(s);
+    if(R.stage==='menu'){if(line==='1'){say(connList());R.stage='editpick';R.prompt=L.editq;return}
+      if(line==='2'){say(connList());R.stage='actpick';R.prompt=L.actq;return}
+      if(line==='3'){R.stage='hostname';R.prompt=L.hn;return}
+      if(line==='q'||line===''){say(L.bye);R.done=true;return}say(L.bad);return}
+    if(R.stage==='editpick'){if(line===''){showMenu();return}const c=net.conns[+line-1];if(!c){say(L.bad);return}R.edit=c;R.draft={method:c.method,addresses:c.addresses.slice(),gateway:c.gateway,dns:c.dns.slice()};R.stage='method';R.prompt=L.method(c.method);return}
+    if(R.stage==='method'){if(line==='2'||/manual/i.test(line)){R.draft.method='manual';R.stage='addr';R.prompt=L.addr}else{R.draft.method='auto';R.draft.addresses=[];R.draft.gateway='';R.stage='save';R.prompt=L.save}return}
+    if(R.stage==='addr'){if(line)R.draft.addresses=[line];R.stage='gw';R.prompt=L.gw;return}
+    if(R.stage==='gw'){if(line)R.draft.gateway=line;R.stage='dns';R.prompt=L.dns;return}
+    if(R.stage==='dns'){if(line)R.draft.dns=line.split(/[, ]+/).filter(Boolean);R.stage='save';R.prompt=L.save;return}
+    if(R.stage==='save'){if(/^y/i.test(line)){Object.assign(R.edit,R.draft);R.edit.active=true;nmResolvSync();logStore(`connection '${R.edit.name}' modified via nmtui`,'NetworkManager');say(L.saved)}else say(L.cancelled);showMenu();return}
+    if(R.stage==='actpick'){if(line===''){showMenu();return}const c=net.conns[+line-1];if(!c){say(L.bad);return}c.active=true;logStore(`connection '${c.name}' activated via nmtui`,'NetworkManager');say(L.act(c.name));showMenu();return}
+    if(R.stage==='hostname'){if(line){hostName=line;logStore('hostname set to '+hostName+' via nmtui','NetworkManager');say(L.hnset(line))}showMenu();return}};
+  return R}
+C.nmtui=(a,x)=>{const R=startNmtui();if(x.in){for(const ln of splitLines(x.in)){if(R.done)break;R.feed(ln)}return 0}
+  R.out=s=>print(s);print(R._intro,'info');repl=R;$('#prompt').textContent=R.prompt;return 0};
+C.nmtui_connect=C.nmtui;C['nmtui-edit']=C.nmtui;C['nmtui-hostname']=C.nmtui;
+
+const NOEMU=['systemctl','firewall-cmd','ifconfig','ping','ss','netstat','semanage','restorecon','setenforce','chcon','setsebool','getsebool','sealert','ausearch','dnf','yum','rpm','podman','skopeo','buildah','lvcreate','lvextend','lvresize','lvs','lvdisplay','vgcreate','vgextend','vgs','vgdisplay','pvcreate','pvs','pvdisplay','mount','umount','fdisk','gdisk','parted','mkfs','mkfs.xfs','mkfs.ext4','mkfs.vfat','mkswap','swapon','swapoff','blkid','lsblk','df','du','xfs_growfs','resize2fs','tuned-adm','chronyc','timedatectl','crontab','at','atq','journalctl','ssh','scp','rsync','ssh-keygen','ssh-copy-id','tar','gzip','gunzip','bzip2','xz','zip','unzip','ps','top','kill','killall','pkill','nice','renice','curl','wget','reboot','shutdown','poweroff','grub2-mkconfig','grubby','showmount','exportfs','stratis','visudo','sed','awk','diff','loginctl','localectl','firewalld','setfacl','getfacl','lsof','free','uptime','dd','vdo','sudoedit'];
 
 /* ---------- man pages ---------- */
 const MAN={
@@ -1302,6 +1373,10 @@ function runChecks(list){return list.map(c=>{const t=(tokenize(c)||[]).filter(z=
     case 'target':ok=bootTarget===(r[0]||'').replace(/\.target$/,'');break;
     case 'atjob':ok=atjobs.some(j=>(j.cmds||'').includes(r.join(' ')));break;
     case 'repo':{const d=lookup('/etc/yum.repos.d');const files=d?Object.values(d.c).filter(nn=>nn.t==='f'):[];ok=repos().length>0&&(!r[0]||files.some(nn=>content(nn).includes(r[0])));break}
+    case 'ip4addr':ok=net.conns.some(c=>c.method==='manual'&&c.addresses.some(ad=>ad===r[0]||ad.split('/')[0]===r[0].split('/')[0]));break;
+    case 'ip4gw':ok=net.conns.some(c=>c.gateway===r[0]);break;
+    case 'ip4dns':ok=net.conns.some(c=>c.dns.includes(r[0]));break;
+    case 'ip4method':ok=net.conns.some(c=>c.method===(r[0]||'manual'));break;
     default:return {ok:false,label:t('unknownChk')+c}}
   return {ok,label:chkLabel(k,r)||c,why:ok?'':chkWhy(k,r)}})}
 function chkLabel(k,r){const a=r[0]||'',b=r.slice(1).join(' ');const m=STR[lang].chk||STR.ru.chk;const f=m[k]||STR.ru.chk[k];return f?f(a,b,r):null}
