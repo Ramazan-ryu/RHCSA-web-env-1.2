@@ -1,0 +1,228 @@
+Question 1 of 24
+Essential tools. The file /root/data.txt contains several lines. Save every line that contains the string "alpha", in their original order, into /root/alpha.txt.
+SETUP: echo "alpha 10" > /root/data.txt
+echo "beta 20" >> /root/data.txt
+echo "alpha 30" >> /root/data.txt
+SOLUTION: grep alpha /root/data.txt > /root/alpha.txt
+cat /root/alpha.txt
+CHECK: file /root/alpha.txt; contains /root/alpha.txt alpha; notcontains /root/alpha.txt beta
+EXPLANATION: grep prints matching lines in file order. ">" overwrites the target (use ">>" to append). Objective: use grep/regular expressions and input-output redirection.
+
+Question 2 of 24
+Essential tools. Create the archive /root/etc-backup.tar.bz2 containing the directory /etc, compressed with bzip2.
+SOLUTION: tar cjf /root/etc-backup.tar.bz2 /etc
+tar tjf /root/etc-backup.tar.bz2
+CHECK: file /root/etc-backup.tar.bz2
+EXPLANATION: tar flags: c=create, j=bzip2, f=file. Use z for gzip (.tar.gz), J for xz. Objective: archive and compress with tar/gzip/bzip2.
+
+Question 3 of 24
+Essential tools. Create the directory /srv/shared owned by group "shared" with mode 2770 (set-group-ID, full access for owner and group, none for others).
+SETUP: groupadd shared
+SOLUTION: mkdir -p /srv/shared
+chown root:shared /srv/shared
+chmod 2770 /srv/shared
+ls -ld /srv/shared
+CHECK: dir /srv/shared; owner /srv/shared root:shared; perm /srv/shared 2770
+EXPLANATION: The leading 2 is the setgid bit: new files inside inherit the directory's group. Objective: set and change standard ugo/rwx permissions.
+
+Question 4 of 24
+Manage software. Configure access to the repository at http://repo.example.com/BaseOS and install the httpd package from it.
+SOLUTION: dnf config-manager --add-repo http://repo.example.com/BaseOS
+dnf install -y httpd
+dnf repolist
+CHECK: repo BaseOS; pkg httpd
+EXPLANATION: config-manager --add-repo writes a .repo file under /etc/yum.repos.d with baseurl and enabled=1. Objective: configure RPM repositories and install packages.
+
+Question 5 of 24
+Manage software. (Self-check) Add the Flathub Flatpak repository and install the GNOME Text Editor app from it.
+SOLUTION: flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+flatpak install -y flathub org.gnome.TextEditor
+flatpak list
+EXPLANATION: Flatpak is a separate app distribution system from RPM. "remote-add" registers a repo; "install" fetches an app by its reverse-DNS id. This trainer does not emulate flatpak, so mark yourself after confirming the commands. Objective: configure Flatpak repositories and install Flatpak packages.
+
+Question 6 of 24
+Shell scripts. Write the script /root/checkfile.sh that takes one argument ($1) and, using an if/test, prints "<file> exists" when that path is a regular file and "<file> not found" otherwise. Make it executable.
+SOLUTION: echo '#!/bin/bash' > /root/checkfile.sh
+echo 'if [ -f "$1" ]; then' >> /root/checkfile.sh
+echo '  echo "$1 exists"' >> /root/checkfile.sh
+echo 'else' >> /root/checkfile.sh
+echo '  echo "$1 not found"' >> /root/checkfile.sh
+echo 'fi' >> /root/checkfile.sh
+chmod +x /root/checkfile.sh
+CHECK: file /root/checkfile.sh; contains /root/checkfile.sh then; contains /root/checkfile.sh exists; contains /root/checkfile.sh not found
+EXPLANATION: [ -f "$1" ] is the test; quote "$1" so paths with spaces work. Objective: conditionally execute code and process script inputs.
+
+Question 7 of 24
+Shell scripts. Write the script /root/greetall.sh that loops over every command-line argument with a for loop and prints "Hello <arg>" for each. Make it executable.
+SOLUTION: echo '#!/bin/bash' > /root/greetall.sh
+echo 'for name in "$@"; do' >> /root/greetall.sh
+echo '  echo "Hello $name"' >> /root/greetall.sh
+echo 'done' >> /root/greetall.sh
+chmod +x /root/greetall.sh
+CHECK: file /root/greetall.sh; contains /root/greetall.sh for name in; contains /root/greetall.sh Hello
+EXPLANATION: "$@" expands to all positional parameters. Objective: use looping constructs to process command-line input.
+
+Question 8 of 24
+Operate running systems. Set the system's default boot target to the graphical target.
+SOLUTION: systemctl set-default graphical.target
+systemctl get-default
+CHECK: target graphical
+EXPLANATION: set-default repoints /etc/systemd/system/default.target. Use multi-user.target for text mode. Objective: boot systems into different targets / boot into a specific target automatically.
+
+Question 9 of 24
+Operate running systems. Configure the system journal to be stored persistently across reboots in /var/log/journal.
+SETUP: mkdir -p /etc/systemd
+echo "[Journal]" > /etc/systemd/journald.conf
+SOLUTION: echo "Storage=persistent" >> /etc/systemd/journald.conf
+mkdir -p /var/log/journal
+systemctl restart systemd-journald
+CHECK: contains /etc/systemd/journald.conf persistent; dir /var/log/journal
+EXPLANATION: Storage=persistent plus the /var/log/journal directory keeps journals after reboot. Objective: preserve system journals.
+
+Question 10 of 24
+Operate running systems. Start and enable the firewalld service so it also starts automatically at boot, then confirm it is active.
+SOLUTION: systemctl enable --now firewalld
+systemctl status firewalld
+CHECK: enabled firewalld; active firewalld
+EXPLANATION: "enable --now" both enables (at boot) and starts (now) a unit. Objective: start/stop/check status of services and configure them to start at boot.
+
+Question 11 of 24
+Configure local storage. Add a 512 MiB swap area on disk /dev/vdb that is activated automatically at boot, without destroying existing data.
+SOLUTION: parted -s /dev/vdb mklabel gpt
+parted -s /dev/vdb mkpart primary 1MiB 513MiB
+mkswap /dev/vdb1
+echo "/dev/vdb1 none swap defaults 0 0" >> /etc/fstab
+swapon -a
+CHECK: swap 460
+EXPLANATION: mkswap formats the partition; the fstab line (type swap) activates it at boot and "swapon -a" now. Objective: add swap non-destructively and mount by UUID/label at boot.
+
+Question 12 of 24
+Configure local storage. On disk /dev/vdb create a partition, turn it into a physical volume, create the volume group vgdata from it, and create a 500 MiB logical volume lvdata formatted as XFS.
+SOLUTION: parted -s /dev/vdb mklabel gpt
+parted -s /dev/vdb mkpart primary 1MiB 1GiB
+pvcreate /dev/vdb1
+vgcreate vgdata /dev/vdb1
+lvcreate -L 500M -n lvdata vgdata
+mkfs.xfs /dev/vgdata/lvdata
+CHECK: pv /dev/vdb1; vg vgdata; lv vgdata lvdata; fs /dev/vgdata/lvdata xfs
+EXPLANATION: The LVM stack is partition -> pvcreate -> vgcreate -> lvcreate. Objective: create partitions, PVs, VGs, and LVs.
+
+Question 13 of 24
+Configure local storage. The volume group vgbig already exists on /dev/vdb1. Non-destructively add a new physical volume from /dev/vdc and extend vgbig onto it.
+SETUP: parted -s /dev/vdb mklabel gpt
+parted -s /dev/vdb mkpart primary 1MiB 1GiB
+pvcreate /dev/vdb1
+vgcreate vgbig /dev/vdb1
+SOLUTION: parted -s /dev/vdc mklabel gpt
+parted -s /dev/vdc mkpart primary 1MiB 2GiB
+pvcreate /dev/vdc1
+vgextend vgbig /dev/vdc1
+CHECK: pv /dev/vdc1; vg vgbig
+EXPLANATION: vgextend adds free PV space to an existing VG so logical volumes can grow. Objective: add new partitions, PVs, and logical volumes non-destructively.
+
+Question 14 of 24
+Create and configure file systems. Create a 400 MiB logical volume lvweb in volume group vgweb (on /dev/vdb), format it ext4, and mount it at /mnt/web so it mounts automatically at boot.
+SOLUTION: parted -s /dev/vdb mklabel gpt
+parted -s /dev/vdb mkpart primary 1MiB 1GiB
+pvcreate /dev/vdb1
+vgcreate vgweb /dev/vdb1
+lvcreate -L 400M -n lvweb vgweb
+mkfs.ext4 /dev/vgweb/lvweb
+mkdir -p /mnt/web
+echo "/dev/vgweb/lvweb /mnt/web ext4 defaults 0 0" >> /etc/fstab
+mount -a
+CHECK: fs /dev/vgweb/lvweb ext4; mounted /mnt/web; fstab /mnt/web
+EXPLANATION: The /etc/fstab entry plus "mount -a" makes the mount persist across reboots. You may reference the device by UUID (blkid) or LABEL instead of the /dev path. Objective: create ext4/XFS/VFAT file systems and mount them at boot.
+
+Question 15 of 24
+Create and configure file systems. The XFS logical volume lvapp (VG vgapp) is mounted at /mnt/app and is nearly full. Extend the logical volume and its file system by 400 MiB.
+SETUP: parted -s /dev/vdc mklabel gpt
+parted -s /dev/vdc mkpart primary 1MiB 2GiB
+pvcreate /dev/vdc1
+vgcreate vgapp /dev/vdc1
+lvcreate -L 400M -n lvapp vgapp
+mkfs.xfs /dev/vgapp/lvapp
+mkdir -p /mnt/app
+mount /dev/vgapp/lvapp /mnt/app
+SOLUTION: lvextend -r -L +400M /dev/vgapp/lvapp
+df -h /mnt/app
+lvs
+CHECK: lvsize vgapp lvapp 780 840; mounted /mnt/app
+EXPLANATION: "lvextend -r" grows the LV and then the file system in one step (otherwise run xfs_growfs for XFS or resize2fs for ext4 afterwards). Objective: extend existing logical volumes.
+
+Question 16 of 24
+Deploy, configure, and maintain systems. Schedule a cron job for user maria that runs /usr/local/bin/report.sh every day at 02:30.
+SETUP: useradd maria
+SOLUTION: crontab -e -u maria
+30 2 * * * /usr/local/bin/report.sh
+crontab -l -u maria
+CHECK: cron maria "30 2 * * *" /usr/local/bin/report.sh
+EXPLANATION: cron fields are minute hour day-of-month month day-of-week. Objective: schedule tasks with cron.
+
+Question 17 of 24
+Deploy, configure, and maintain systems. As root, schedule a one-time "at" job that writes "backup done" into /root/at.log at 23:00.
+SOLUTION: echo 'echo "backup done" > /root/at.log' | at 23:00
+atq
+CHECK: atjob /root/at.log
+EXPLANATION: "at" runs a command once at a given time; pipe the command into it or type it interactively and press Ctrl-D. Objective: schedule tasks using at.
+
+Question 18 of 24
+Deploy, configure, and maintain systems. Configure the system as a time (chrony) client of the server time.example.com and make sure the chrony service is running and enabled at boot.
+SETUP: echo "pool 2.pool.ntp.org iburst" > /etc/chrony.conf
+SOLUTION: echo "server time.example.com iburst" >> /etc/chrony.conf
+systemctl enable --now chronyd
+systemctl restart chronyd
+CHECK: contains /etc/chrony.conf time.example.com; enabled chronyd; active chronyd
+EXPLANATION: chrony reads its servers from /etc/chrony.conf; the service must be enabled so it survives reboot. Objective: configure time service clients.
+
+Question 19 of 24
+Manage basic networking. Set the hostname to web01.example.com and configure the connection "System eth0" with the static IPv4 address 192.168.56.20/24, gateway 192.168.56.1, and DNS server 192.168.56.1.
+SOLUTION: hostnamectl set-hostname web01.example.com
+nmcli con mod "System eth0" ipv4.method manual ipv4.addresses 192.168.56.20/24 ipv4.gateway 192.168.56.1 ipv4.dns 192.168.56.1
+nmcli con up "System eth0"
+CHECK: hostname web01.example.com; ip4addr 192.168.56.20/24; ip4gw 192.168.56.1; ip4dns 192.168.56.1; ip4method manual
+EXPLANATION: "ipv4.method manual" makes the address static; changes persist because NetworkManager writes the connection profile. Objective: configure IPv4 addresses and hostname resolution.
+
+Question 20 of 24
+Manage basic networking. Open TCP port 8080 in the default firewall zone permanently and reload firewalld so the rule takes effect.
+SOLUTION: firewall-cmd --permanent --add-port=8080/tcp
+firewall-cmd --reload
+firewall-cmd --list-ports
+CHECK: fw 8080/tcp
+EXPLANATION: "--permanent" writes the rule to disk; "--reload" applies the permanent configuration to the running firewall. Objective: restrict network access using firewalld/firewall-cmd.
+
+Question 21 of 24
+Manage users and groups. Create the user fiona with UID 3001, comment "Finance", login shell /bin/bash, and password Secret123!.
+SOLUTION: useradd -u 3001 -c "Finance" -s /bin/bash fiona
+echo 'Secret123!' | passwd --stdin fiona
+CHECK: uid fiona 3001; shell fiona /bin/bash; password fiona
+EXPLANATION: -u sets the UID, -c the comment (GECOS), -s the shell. Objective: create and modify local user accounts and change passwords.
+
+Question 22 of 24
+Manage users and groups. Create the group editors, add users egor and ella to it as a supplementary group, and set egor's password to expire (maximum age) after 60 days.
+SETUP: useradd egor
+useradd ella
+SOLUTION: groupadd editors
+usermod -aG editors egor
+usermod -aG editors ella
+chage -M 60 egor
+CHECK: group editors; ingroup egor editors; ingroup ella editors; maxdays egor 60
+EXPLANATION: usermod -aG adds a supplementary group without removing existing ones; chage -M sets the maximum password age. Objective: manage groups/memberships and adjust password aging.
+
+Question 23 of 24
+Manage security. Put SELinux into enforcing mode and turn on the boolean httpd_can_network_connect persistently.
+SETUP: setenforce 0
+SOLUTION: setenforce 1
+getenforce
+setsebool -P httpd_can_network_connect on
+getsebool httpd_can_network_connect
+CHECK: selinux enforcing; sebool httpd_can_network_connect on
+EXPLANATION: setenforce changes the current mode (set SELINUX=enforcing in /etc/selinux/config to persist); setsebool -P writes the boolean so it survives reboot. Objective: set SELinux modes and use Boolean settings.
+
+Question 24 of 24
+Manage security. Grant the group ops full sudo privileges by creating a drop-in file /etc/sudoers.d/ops, and set its permissions to 440.
+SETUP: groupadd ops
+SOLUTION: echo "%ops ALL=(ALL) ALL" > /etc/sudoers.d/ops
+chmod 440 /etc/sudoers.d/ops
+CHECK: contains /etc/sudoers.d/ops %ops; contains /etc/sudoers.d/ops ALL; perm /etc/sudoers.d/ops 440
+EXPLANATION: A drop-in under /etc/sudoers.d keeps changes out of the main sudoers file; "%group" denotes a group rule. Objective: configure privileged access (default file permissions covered in Q3's umask-style perms).
