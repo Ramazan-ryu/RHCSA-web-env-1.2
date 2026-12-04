@@ -184,7 +184,7 @@ const STR={
 ru:{
   docTitle:'Linux-тренажёр по вопросам',
   brandTitle:'Linux-тренажёр', brandSub:'вопросы + терминал в браузере',
-  modeLabel:'Режим', modeOrder:'По порядку', modeRandom:'Вперемешку', modeNew:'Только новые', modeWrong:'Только ошибки',
+  modeLabel:'Режим', modeOrder:'По порядку', modeRandom:'Вперемешку (по целям)', modeNew:'Только новые', modeWrong:'Только ошибки',
   importBtn:'Загрузить вопросы', questionsHdr:'Вопросы', searchPh:'Поиск по тексту',
   resetEnv:'Сбросить среду', cmdline:'Командная строка',
   importDlg:'Загрузка вопросов', importTitle:'Загрузить вопросы',
@@ -268,7 +268,7 @@ ru:{
 en:{
   docTitle:'Linux Trainer — questions',
   brandTitle:'Linux Trainer', brandSub:'questions + terminal in the browser',
-  modeLabel:'Mode', modeOrder:'In order', modeRandom:'Shuffled', modeNew:'New only', modeWrong:'Mistakes only',
+  modeLabel:'Mode', modeOrder:'In order', modeRandom:'Shuffled (by objective)', modeNew:'New only', modeWrong:'Mistakes only',
   importBtn:'Load questions', questionsHdr:'Questions', searchPh:'Search text',
   resetEnv:'Reset environment', cmdline:'Command line',
   importDlg:'Load questions', importTitle:'Load questions',
@@ -1672,13 +1672,34 @@ function parse(txt){txt=String(txt||'').replace(/\r/g,'').replace(/^﻿/,'').tri
 
 /* ================= app state & UI ================= */
 let Q=LS.get('lt.qs2',null);if(!Array.isArray(Q)||!Q.length)Q=parse(SAMPLE);
-let P=LS.get('lt.prog',{});let mode='order',queue=[],pos=0,search='',curIdx=-1;
+let P=LS.get('lt.prog',{});let mode='random',queue=[],pos=0,search='',curIdx=-1;
 const save=()=>{LS.set('lt.qs2',Q);LS.set('lt.prog',P)};
 const card=$('#card'),list=$('#list'),tin=$('#tin');
+/* Map a question to its RHCSA objective category (0..9, canonical order) so
+   the shuffled mode can still walk the objectives Essential-tools -> Security.
+   First try an explicit category label on the first line, then fall back to
+   keyword heuristics for banks that don't label (e.g. the RHCSA-10 mock). */
+const OBJCATS=[
+  [/^(understand and use )?essential tools\b/, /\b(grep|regular expression|redirect|stdout|archive|\btar\b|gzip|bzip2|hard link|soft link|symbolic link|\blink\b|permission|chmod|chown|\bman\b|documentation)\b/],
+  [/^manage software\b/, /\b(rpm|repositor|\brepo\b|\bdnf\b|\byum\b|flatpak|flathub|package)\b/],
+  [/^(create simple )?shell scripts?\b/, /(#!\/bin\/bash|\bscript\b|\bfor loop\b|if\/test|positional|\$1\b|\$2\b|\$@)/],
+  [/^operate running systems\b/, /\b(boot target|default target|reboot|shut ?down|journal|tuned|tuning profile|cpu|memory intensive|\bkill\b|renice|scheduling|\bscp\b|securely transfer)\b/],
+  [/^(configure )?local storage\b/, /\b(partition|gpt disk|physical volume|\bpv\b|pvcreate|volume group|\bvg\b|vgcreate|vgextend|logical volume|\blv\b|lvcreate|\bswap\b)\b/],
+  [/^(create and configure )?file ?systems?\b/, /\b(file ?systems?|ext4|\bxfs\b|vfat|\bmount\b|unmount|fstab|\bnfs\b|autofs|extend .*logical|lvextend|resize2fs|xfs_growfs|\bacl\b|permission problem)\b/],
+  [/^deploy,? ?(configure|& ?maintain)/, /\b(cron|crontab|\bat\b job|systemd timer|timer unit|chrony|\bntp\b|time service|time client|install .*(package|repositor|cdn|content delivery)|bootloader|grub)\b/],
+  [/^(manage )?basic networking\b/, /\b(ipv4|ipv6|ip address|static ip|hostname|nmcli|network connection|firewalld|firewall-cmd|\bfirewall\b)\b/],
+  [/^(manage )?users ?& ?groups\b|^manage users and groups\b/, /\b(user account|useradd|usermod|userdel|supplementary group|\bgroup\b|groupadd|password aging|\bchage\b|privileged access)\b/],
+  [/^(manage )?security\b/, /\b(selinux|enforcing|permissive|boolean|sebool|semanage|restorecon|file context|default (file )?permission|\bumask\b|key-based|ssh key|\bsudo\b|sudoers)\b/]
+];
+function objIndex(q){const line=((q&&q.text||'').split('\n')[0]||'').toLowerCase();
+  for(let i=0;i<OBJCATS.length;i++)if(OBJCATS[i][0].test(line))return i;
+  for(let i=0;i<OBJCATS.length;i++)if(OBJCATS[i][1].test(line))return i;
+  return OBJCATS.length}
 function buildQueue(keep){let idx=Q.map((_,i)=>i);const s=search.toLowerCase();
   if(s)idx=idx.filter(i=>Q[i].text.toLowerCase().includes(s));
   if(mode==='new')idx=idx.filter(i=>!P[Q[i].id]);if(mode==='wrong')idx=idx.filter(i=>P[Q[i].id]&&P[Q[i].id].s==='bad');
-  if(mode==='random')for(let i=idx.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[idx[i],idx[j]]=[idx[j],idx[i]]}
+  if(mode==='random'){for(let i=idx.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[idx[i],idx[j]]=[idx[j],idx[i]]}
+    idx.sort((a,b)=>objIndex(Q[a])-objIndex(Q[b]))}
   queue=idx;pos=keep&&queue.includes(curIdx)?queue.indexOf(curIdx):0}
 function renderTop(){let ok=0,bad=0;for(const q of Q){const p=P[q.id];if(p&&p.s==='ok')ok++;else if(p&&p.s==='bad')bad++}const N=Q.length||1;
   $('#barOk').style.width=ok/N*100+'%';$('#barBad').style.width=bad/N*100+'%';
@@ -1821,7 +1842,7 @@ impText.addEventListener('input',updParse);
 $('#file').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{impText.value=r.result;updParse()};r.readAsText(f)});
 function applyQs(list,add){if(!list.length){$('#parseInfo').textContent=t('parseFail');return}
   if(add){const have=new Set(Q.map(q=>q.id));Q=Q.concat(list.filter(q=>!have.has(q.id)))}else Q=list;
-  save();imp.hidden=true;impText.value='';curIdx=-1;mode='order';$('#mode').value='order';buildQueue(false);renderTop();open(0)}
+  save();imp.hidden=true;impText.value='';curIdx=-1;mode='random';$('#mode').value='random';buildQueue(false);renderTop();open(0)}
 $('#impReplace').onclick=()=>applyQs(parse(impText.value),false);
 $('#impAdd').onclick=()=>applyQs(parse(impText.value),true);
 $('#impSample').onclick=()=>applyQs(parse(SAMPLE),false);
@@ -1842,6 +1863,7 @@ langSel.value=lang;langSel.addEventListener('change',e=>setLang(e.target.value))
 applyStatic();
 
 /* ---------- start ---------- */
+$('#mode').value=mode;
 resetEnv();buildQueue(false);renderTop();
 if(innerWidth<900)$('#listBox').open=false;
 open(0);
