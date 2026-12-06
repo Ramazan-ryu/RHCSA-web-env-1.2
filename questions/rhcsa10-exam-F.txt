@@ -1,0 +1,297 @@
+Question 1 of 21
+Basic networking. Configure the primary connection "System eth0" with a static IPv4 setup and set the static hostname. Host name: station3.ingress.local; IP address: 172.24.12.11/24; gateway: 172.24.12.1; DNS: 172.24.12.1.
+SOLUTION: hostnamectl set-hostname station3.ingress.local
+nmcli con mod "System eth0" ipv4.method manual ipv4.addresses 172.24.12.11/24 ipv4.gateway 172.24.12.1 ipv4.dns 172.24.12.1
+nmcli con up "System eth0"
+nmcli con show "System eth0"
+CHECK: hostname station3.ingress.local; ip4method manual; ip4addr 172.24.12.11/24; ip4gw 172.24.12.1; ip4dns 172.24.12.1
+EXPLANATION: hostnamectl set-hostname writes /etc/hostname. nmcli con mod sets a persistent static profile (ipv4.method manual with addresses/gateway/dns); "con up" re-activates it. nmtui is the interactive equivalent.
+HINT: hostnamectl set-hostname NAME, then nmcli con mod "System eth0" ipv4.method manual ipv4.addresses A/P ipv4.gateway G ipv4.dns D, then nmcli con up.
+LEVEL: med
+TIME: 10
+
+Question 2 of 21
+Deploy & maintain. Configure the BaseOS and AppStream DNF repositories. BaseOS: https://repo.sinam.az/BaseOS ; AppStream: https://repo.sinam.az/AppStream ; GPG key: https://repo.sinam.az/RPM-GPG-KEY-redhat-release. Both repositories must be enabled with GPG signature checking turned on using that key.
+SOLUTION: echo "[BaseOS]" > /etc/yum.repos.d/sinam.repo
+echo "name=BaseOS" >> /etc/yum.repos.d/sinam.repo
+echo "baseurl=https://repo.sinam.az/BaseOS" >> /etc/yum.repos.d/sinam.repo
+echo "enabled=1" >> /etc/yum.repos.d/sinam.repo
+echo "gpgcheck=1" >> /etc/yum.repos.d/sinam.repo
+echo "gpgkey=https://repo.sinam.az/RPM-GPG-KEY-redhat-release" >> /etc/yum.repos.d/sinam.repo
+echo "[AppStream]" >> /etc/yum.repos.d/sinam.repo
+echo "name=AppStream" >> /etc/yum.repos.d/sinam.repo
+echo "baseurl=https://repo.sinam.az/AppStream" >> /etc/yum.repos.d/sinam.repo
+echo "enabled=1" >> /etc/yum.repos.d/sinam.repo
+echo "gpgcheck=1" >> /etc/yum.repos.d/sinam.repo
+echo "gpgkey=https://repo.sinam.az/RPM-GPG-KEY-redhat-release" >> /etc/yum.repos.d/sinam.repo
+dnf repolist
+CHECK: repo repo.sinam.az/BaseOS; contains /etc/yum.repos.d/sinam.repo repo.sinam.az/AppStream; contains /etc/yum.repos.d/sinam.repo gpgcheck=1; contains /etc/yum.repos.d/sinam.repo RPM-GPG-KEY-redhat-release
+EXPLANATION: A repo file in /etc/yum.repos.d ends in .repo and holds one [section] per repository with baseurl=, enabled=1, gpgcheck=1 and gpgkey= pointing at the key. gpgcheck=1 makes dnf verify package signatures.
+HINT: Create one .repo file with two sections. Each needs baseurl=, enabled=1, gpgcheck=1 and gpgkey=URL.
+LEVEL: med
+TIME: 10
+
+Question 3 of 21
+File systems. Copy /etc/bashrc to /tmp/bashrc, then set ownership and ACLs: owner root, group sys_admins; user marc has read+write via ACL; group testers has read-only via ACL.
+SETUP: useradd marc
+groupadd testers
+groupadd sys_admins
+echo "# /etc/bashrc" > /etc/bashrc
+SOLUTION: cp /etc/bashrc /tmp/bashrc
+chown root:sys_admins /tmp/bashrc
+setfacl -m u:marc:rw /tmp/bashrc
+setfacl -m g:testers:r /tmp/bashrc
+getfacl /tmp/bashrc
+CHECK: file /tmp/bashrc; owner /tmp/bashrc root:sys_admins; acl /tmp/bashrc u:marc rw; acl /tmp/bashrc g:testers r
+EXPLANATION: chown root:GROUP sets owner and group. setfacl -m u:USER:perms and g:GROUP:perms add named ACL entries that override the base group/other bits for that user or group.
+HINT: chown root:sys_admins; setfacl -m u:marc:rw FILE; setfacl -m g:testers:r FILE; verify with getfacl.
+LEVEL: med
+TIME: 8
+
+Question 4 of 21
+Deploy & maintain. Set up a cron job for user marc that uses logger to log the message "Mock Exam with Ingress Academy" every 2 minutes.
+SETUP: useradd marc
+SOLUTION: crontab -e -u marc
+*/2 * * * * /usr/bin/logger "Mock Exam with Ingress Academy"
+crontab -l -u marc
+CHECK: cron marc "*/2 * * * *" /usr/bin/logger; contains /var/spool/cron/marc "Mock Exam with Ingress Academy"
+EXPLANATION: crontab -u marc edits marc's crontab. Fields are minute hour day-of-month month day-of-week; */2 in the minute field means every 2 minutes. logger writes to the system journal.
+HINT: crontab -e -u marc, then a line: */2 * * * * /usr/bin/logger "message".
+LEVEL: med
+TIME: 7
+
+Question 5 of 21
+Deploy & maintain. A web server is already configured to serve content from /content/website on port 89, but it is not reachable. Make it reachable using the existing configuration.
+SETUP: dnf config-manager --add-repo http://repo.sinam.az/BaseOS
+dnf install -y httpd
+mkdir -p /content/website
+echo "Ingress Academy" > /content/website/index.html
+SOLUTION: systemctl enable --now httpd
+firewall-cmd --permanent --add-port=89/tcp
+firewall-cmd --reload
+semanage port -a -t http_port_t -p tcp 89
+semanage fcontext -a -t httpd_sys_content_t "/content/website(/.*)?"
+restorecon -Rv /content/website
+CHECK: enabled httpd; active httpd; fw 89/tcp
+EXPLANATION: Three things usually block a non-standard port: the service must be running, the firewall must allow the port, and SELinux must label the port (semanage port) and the content directory (fcontext + restorecon). Note: the simulator checks the service and firewall; the SELinux port/context labelling is not fully modelled, so verify it yourself on a real system.
+HINT: Start+enable httpd, open 89/tcp permanently and reload, then label the port for SELinux with semanage port -a -t http_port_t -p tcp 89.
+LEVEL: hard
+TIME: 12
+
+Question 6 of 21
+Essential tools. Find every line containing the string "checking" in /usr/share/ingress/rhcsa-mock-exam and write those lines, in their original order, to /root/lines.txt.
+SETUP: mkdir -p /usr/share/ingress
+echo "start up" > /usr/share/ingress/rhcsa-mock-exam
+echo "checking disks" >> /usr/share/ingress/rhcsa-mock-exam
+echo "load module" >> /usr/share/ingress/rhcsa-mock-exam
+echo "checking memory" >> /usr/share/ingress/rhcsa-mock-exam
+echo "done" >> /usr/share/ingress/rhcsa-mock-exam
+SOLUTION: grep checking /usr/share/ingress/rhcsa-mock-exam > /root/lines.txt
+cat /root/lines.txt
+CHECK: file /root/lines.txt; contains /root/lines.txt "checking disks"; contains /root/lines.txt "checking memory"; notcontains /root/lines.txt "load module"
+EXPLANATION: grep prints matching lines in their original order. > sends them to the new file (use >> to append). A single input file means no filename prefix, so -h is not needed.
+HINT: grep checking FILE > /root/lines.txt.
+LEVEL: easy
+TIME: 5
+
+Question 7 of 21
+Essential tools. Configure things so that when user nico runs the command "rhcsa" it prints the message "Learn with Ingress Academy".
+SETUP: useradd nico
+SOLUTION: echo 'alias rhcsa="echo Learn with Ingress Academy"' >> /home/nico/.bashrc
+cat /home/nico/.bashrc
+CHECK: contains /home/nico/.bashrc "Learn with Ingress Academy"
+EXPLANATION: An alias defined in the user's ~/.bashrc takes effect for that user's interactive shells. Define it in nico's own ~/.bashrc so it applies when nico logs in.
+HINT: Append an alias line to /home/nico/.bashrc: alias rhcsa="echo Learn with Ingress Academy".
+LEVEL: med
+TIME: 6
+
+Question 8 of 21
+Essential tools. Create an executable script /root/scripts/count.sh that counts all files ending in .log anywhere under /var/log and writes the total to /tmp/log_files.txt. Then run it.
+SOLUTION: mkdir -p /root/scripts
+echo '#!/bin/bash' > /root/scripts/count.sh
+echo 'find /var/log -type f -name "*.log" | wc -l > /tmp/log_files.txt' >> /root/scripts/count.sh
+chmod 0755 /root/scripts/count.sh
+find /var/log -type f -name "*.log" | wc -l > /tmp/log_files.txt
+cat /tmp/log_files.txt
+CHECK: file /root/scripts/count.sh; perm /root/scripts/count.sh 755; contains /root/scripts/count.sh /var/log; file /tmp/log_files.txt
+EXPLANATION: A script starts with a #!/bin/bash shebang and must be executable (chmod +x or 0755). find ... -name "*.log" | wc -l counts the matches; redirect the count into the output file.
+HINT: Write the shebang and the find|wc -l line, chmod 0755 the script, then run it.
+LEVEL: med
+TIME: 8
+
+Question 9 of 21
+Users & groups. Create user valtery with UID 9001, comment "rhcsa-user", shell /bin/sh and home directory /rhome/valtery, password "ingress123". Create group temp_dev and make it a supplementary group of valtery. Set the maximum password age to 10 days, and set the account to expire on 2026-12-31.
+SOLUTION: groupadd temp_dev
+useradd -u 9001 -c "rhcsa-user" -s /bin/sh -d /rhome/valtery -G temp_dev -e 2026-12-31 valtery
+echo ingress123 | passwd --stdin valtery
+chage -M 10 valtery
+id valtery
+chage -l valtery
+CHECK: uid valtery 9001; shell valtery /bin/sh; home valtery /rhome/valtery; ingroup valtery temp_dev; password valtery; maxdays valtery 10
+EXPLANATION: useradd options: -u UID, -c comment, -s shell, -d home, -G supplementary group, -e account-expiry date. chage -M sets the maximum password age (how often it must change) — that is different from -E, the account-expiry date, which useradd -e set here. Note: the simulator does not verify the expiry date or the comment field; confirm those with chage -l and getent passwd.
+HINT: useradd -u 9001 -c "rhcsa-user" -s /bin/sh -d /rhome/valtery -G temp_dev -e 2026-12-31 valtery; set the password; chage -M 10.
+LEVEL: med
+TIME: 10
+
+Question 10 of 21
+Deploy & maintain. Configure the system to synchronize its time from the server time.sinam.az only.
+SOLUTION: echo "server time.sinam.az iburst" >> /etc/chrony.conf
+systemctl enable --now chronyd
+systemctl restart chronyd
+chronyc sources
+CHECK: contains /etc/chrony.conf time.sinam.az; enabled chronyd; active chronyd
+EXPLANATION: Add "server <host> iburst" to /etc/chrony.conf and restart chronyd. To use this server only, also comment out any existing pool/server lines. Note: the simulator checks that your server line is present and chronyd is running, but not that other sources were removed — confirm with chronyc sources.
+HINT: Add "server time.sinam.az iburst" to /etc/chrony.conf, comment out other pool/server lines, restart chronyd.
+LEVEL: easy
+TIME: 6
+
+Question 11 of 21
+Essential tools. Find all files with the setuid permission whose size is greater than 20 KB and less than 80 KB, and copy them into /tmp.
+SOLUTION: find / -perm -4000 -type f -size +20k -size -80k -exec cp -p {} /tmp/ \; 2>/dev/null
+ls -l /tmp
+EXPLANATION: find -perm -4000 matches files that have at least the setuid bit; -size +20k -size -80k bounds the size; -exec cp -p {} /tmp/ \; copies each match preserving metadata. Note: the simulator does not model exact on-disk file sizes, so this task is for you to verify by hand (self-check) — there is no automatic grade.
+HINT: find / -perm -4000 -type f -size +20k -size -80k -exec cp -p {} /tmp/ \;
+LEVEL: hard
+TIME: 8
+
+Question 12 of 21
+File systems. Make ldapuser2's home directory available over NFS with autofs: the export nfs.sinam.az:/shared/home/ldapuser2 must mount on demand at /nfshome/ldapuser2 and be writable by the user. (nfs.sinam.az is 92.39.81.132.)
+SOLUTION: echo "92.39.81.132 nfs.sinam.az" >> /etc/hosts
+mkdir -p /etc/auto.master.d
+echo "/nfshome /etc/auto.nfshome" > /etc/auto.master.d/nfshome.autofs
+echo "ldapuser2 -rw,sync nfs.sinam.az:/shared/home/ldapuser2" > /etc/auto.nfshome
+systemctl enable --now autofs
+CHECK: contains /etc/hosts nfs.sinam.az; contains /etc/auto.master.d/nfshome.autofs /nfshome; contains /etc/auto.nfshome ldapuser2; contains /etc/auto.nfshome nfs.sinam.az:/shared/home/ldapuser2
+EXPLANATION: autofs mounts on access. A master-map entry (here in /etc/auto.master.d/) maps the mount point /nfshome to a map file; the map file lists each key with mount options and the NFS source. -rw keeps the home writable. Note: the simulator checks your map files but does not actually perform the autofs mount — verify it on a real system by cd-ing into the directory.
+HINT: Master entry "/nfshome /etc/auto.nfshome"; map entry "ldapuser2 -rw,sync nfs.sinam.az:/shared/home/ldapuser2"; enable autofs.
+LEVEL: hard
+TIME: 12
+
+Question 13 of 21
+Essential tools. Create a bzip2-compressed tar archive of /var/log named /opt/mock.tar.bz2, then verify its contents.
+SOLUTION: tar -cjf /opt/mock.tar.bz2 /var/log
+tar -tjf /opt/mock.tar.bz2
+CHECK: file /opt/mock.tar.bz2
+EXPLANATION: tar flags: c=create, j=bzip2, f=file. List (verify) an archive with tar -tjf. Use z for gzip (.tar.gz) or J for xz (.tar.xz).
+HINT: tar -cjf /opt/mock.tar.bz2 /var/log, then tar -tjf to list it.
+LEVEL: easy
+TIME: 5
+
+Question 14 of 21
+Users & groups. Set defaults for new users: default password validity of 14 days, first UID for new users 8500, and a minimum password length of 16.
+SOLUTION: echo "PASS_MAX_DAYS 14" >> /etc/login.defs
+echo "UID_MIN 8500" >> /etc/login.defs
+mkdir -p /etc/security
+echo "minlen = 16" >> /etc/security/pwquality.conf
+CHECK: contains /etc/login.defs "PASS_MAX_DAYS 14"; contains /etc/login.defs "UID_MIN 8500"; contains /etc/security/pwquality.conf "minlen = 16"
+EXPLANATION: /etc/login.defs holds useradd defaults: PASS_MAX_DAYS (default password validity) and UID_MIN (first auto-assigned UID). Minimum password length comes from pwquality: minlen in /etc/security/pwquality.conf. On a real system edit the existing keys in place rather than appending duplicates.
+HINT: Set PASS_MAX_DAYS and UID_MIN in /etc/login.defs; set minlen=16 in /etc/security/pwquality.conf.
+LEVEL: med
+TIME: 8
+
+Question 15 of 21
+Deploy & maintain. Configure a recurring job with a systemd timer. The script /usr/local/bin/lookup must search for files under /var/log/lookup_ex200/ and save the found paths to /root/lookup_output/lookup_ex200.txt and be executable. A service unit lookup.service must run the script, and a timer unit lookup.timer must trigger it every 2 minutes; enable and start the timer.
+SOLUTION: mkdir -p /root/lookup_output
+echo '#!/bin/bash' > /usr/local/bin/lookup
+echo 'find /var/log/lookup_ex200/ -type f > /root/lookup_output/lookup_ex200.txt' >> /usr/local/bin/lookup
+chmod 0755 /usr/local/bin/lookup
+mkdir -p /etc/systemd/system
+echo "[Unit]" > /etc/systemd/system/lookup.service
+echo "Description=Lookup service" >> /etc/systemd/system/lookup.service
+echo "[Service]" >> /etc/systemd/system/lookup.service
+echo "Type=oneshot" >> /etc/systemd/system/lookup.service
+echo "ExecStart=/usr/local/bin/lookup" >> /etc/systemd/system/lookup.service
+echo "[Unit]" > /etc/systemd/system/lookup.timer
+echo "Description=Run lookup every 2 minutes" >> /etc/systemd/system/lookup.timer
+echo "[Timer]" >> /etc/systemd/system/lookup.timer
+echo "OnCalendar=*:0/2" >> /etc/systemd/system/lookup.timer
+echo "Persistent=true" >> /etc/systemd/system/lookup.timer
+echo "Unit=lookup.service" >> /etc/systemd/system/lookup.timer
+echo "[Install]" >> /etc/systemd/system/lookup.timer
+echo "WantedBy=timers.target" >> /etc/systemd/system/lookup.timer
+systemctl daemon-reload
+systemctl enable --now lookup.timer
+CHECK: file /usr/local/bin/lookup; perm /usr/local/bin/lookup 755; contains /usr/local/bin/lookup /var/log/lookup_ex200; contains /etc/systemd/system/lookup.service ExecStart=/usr/local/bin/lookup; contains /etc/systemd/system/lookup.timer OnCalendar
+EXPLANATION: A .service of Type=oneshot runs the script; the paired .timer with OnCalendar=*:0/2 fires every 2 minutes and Unit= points at the service. Enable+start the .timer (not the service). Note: the simulator checks the files you wrote but does not run the timer — verify with systemctl list-timers on a real system.
+HINT: Make the script executable; write lookup.service (ExecStart) and lookup.timer (OnCalendar=*:0/2, Unit=lookup.service); daemon-reload; enable --now lookup.timer.
+LEVEL: hard
+TIME: 12
+
+Question 16 of 21
+Security. Give user andrea sudo privileges to administer the system without being prompted for a password.
+SETUP: useradd andrea
+SOLUTION: echo "andrea ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/andrea
+CHECK: contains /etc/sudoers.d/andrea andrea; contains /etc/sudoers.d/andrea NOPASSWD:ALL
+EXPLANATION: A drop-in file in /etc/sudoers.d grants sudo. NOPASSWD:ALL lets the user run any command without entering a password. Edit sudoers files with visudo (or visudo -f /etc/sudoers.d/andrea) so syntax is validated.
+HINT: Create /etc/sudoers.d/andrea with: andrea ALL=(ALL) NOPASSWD:ALL.
+LEVEL: easy
+TIME: 5
+
+Question 17 of 21
+Operate running systems. The root password is unknown. Reset it to "ingressmock" from the boot loader.
+SOLUTION: # At the GRUB menu, press e, append rd.break to the linux line, then Ctrl-x
+mount -o remount,rw /sysroot
+chroot /sysroot
+passwd root
+touch /.autorelabel
+exit
+exit
+EXPLANATION: Interrupt boot, add rd.break to the kernel command line, remount /sysroot read-write, chroot into it, set the password, and create /.autorelabel so SELinux relabels on the next boot. (An alternative is init=/bin/bash, then mount -o remount,rw / .) Note: the simulator cannot perform a boot-time rescue, so this task is self-check — practice it on a real VM.
+HINT: rd.break at GRUB, then mount -o remount,rw /sysroot; chroot /sysroot; passwd root; touch /.autorelabel.
+LEVEL: hard
+TIME: 10
+
+Question 18 of 21
+Deploy & maintain. Configure Flatpak for user marc only: add the Flathub repository (from https://flathub.org/repo/flathub.flatpakrepo) named flatexam for that user, then install the Flatseal application from flatexam, all for user marc.
+SETUP: useradd marc
+SOLUTION: flatpak --user remote-add --if-not-exists flatexam https://flathub.org/repo/flathub.flatpakrepo
+flatpak --user install flatexam Flatseal
+flatpak --user list
+EXPLANATION: flatpak --user scopes the remote and the install to the current user's home, so run these as marc (not root). --if-not-exists avoids an error if the remote already exists. Note: this is a RHEL 10 objective and Flatpak is not modelled by the simulator, so this task is self-check.
+HINT: As marc: flatpak --user remote-add --if-not-exists flatexam URL; flatpak --user install flatexam Flatseal.
+LEVEL: med
+TIME: 8
+
+Question 19 of 21
+Local storage. Add an 800 MiB swap area on the available disk /dev/vdb and make it activate automatically at every boot, without disturbing the existing swap.
+SOLUTION: parted -s /dev/vdb mklabel gpt
+parted -s /dev/vdb mkpart primary 1MiB 801MiB
+parted -s /dev/vdb set 1 swap on
+mkswap /dev/vdb1
+blkid /dev/vdb1
+echo "/dev/vdb1 none swap defaults 0 0" >> /etc/fstab
+swapon -a
+swapon -s
+CHECK: swap 700
+EXPLANATION: Partition the disk, mkswap it, add a line to /etc/fstab so it survives reboot, then swapon -a. On a real exam reference it by UUID from blkid, e.g. "UUID=... none swap defaults 0 0".
+HINT: parted to make an ~800 MiB partition, mkswap, add an fstab line (none swap defaults 0 0), swapon -a.
+LEVEL: med
+TIME: 10
+
+Question 20 of 21
+Local storage. On the available disk /dev/vdc create a volume group named "development" with a physical-extent size of 32 MiB. From it create a logical volume named "engineering" of 20 extents, format it ext3 and mount it persistently at /mnt/engineering.
+SOLUTION: parted -s /dev/vdc mklabel gpt
+parted -s /dev/vdc mkpart primary 1MiB 1025MiB
+pvcreate /dev/vdc1
+vgcreate -s 32M development /dev/vdc1
+lvcreate -l 20 -n engineering development
+mkfs.ext3 /dev/development/engineering
+mkdir -p /mnt/engineering
+echo "/dev/development/engineering /mnt/engineering ext3 defaults 0 0" >> /etc/fstab
+mount -a
+CHECK: vg development pe 32M; lv development engineering; lvsize development engineering 600 680; fs /dev/development/engineering ext3; mounted /mnt/engineering; fstab /mnt/engineering
+EXPLANATION: vgcreate -s 32M sets the PE size. 20 extents x 32 MiB = 640 MiB. lvcreate -l counts extents (-L takes a size). Format ext3, add an fstab line, and test with mount -a before rebooting.
+HINT: vgcreate -s 32M development DEV; lvcreate -l 20 -n engineering development; mkfs.ext3; fstab line; mount -a.
+LEVEL: hard
+TIME: 12
+
+Question 21 of 21
+Operate running systems. Find the tuned profile recommended for this system and set it as the active (default) profile.
+SOLUTION: tuned-adm active
+tuned-adm recommend
+tuned-adm profile virtual-guest
+tuned-adm active
+EXPLANATION: tuned-adm recommend prints the profile tuned suggests for the hardware (on a virtual machine this is usually virtual-guest); tuned-adm profile NAME activates it as the default. Note: tuned state is not modelled by the simulator, so this task is self-check — use the profile that tuned-adm recommend reports on your system.
+HINT: tuned-adm recommend to see the suggestion, then tuned-adm profile <name> to set it.
+LEVEL: easy
+TIME: 5

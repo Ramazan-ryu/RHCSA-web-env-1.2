@@ -21,11 +21,11 @@ Load your own questions, solve them in a Red Hat terminal emulator, and the trai
 
 | | |
 |---|---|
-| 🎯 **Exam practice** | Pick **RHCSA 9** or **RHCSA 10**, then a variant **A–E** (or Random, which avoids the last one you did). Study mode (hints and solutions) or exam mode (an adjustable countdown; hints/solutions hidden until you finish). A results screen shows a learning score and which objectives to review. Attempts resume after a reload |
+| 🎯 **Exam practice** | Pick **RHCSA 9** or **RHCSA 10**, then a variant (**A–E**, and **F** for RHCSA 10 — a real-world mock exam; or Random, which avoids the last one you did). Study mode (hints and solutions) or exam mode (an adjustable countdown; hints/solutions hidden until you finish). A results screen shows a learning score and which objectives to review. Attempts resume after a reload |
 | 💻 **Terminal in the browser** | A Bash-like shell over a virtual RHEL 10 filesystem: pipes `\|`, redirects `>` `>>` `2>`, `&&` `\|\|` `;`, globs `*`, variables `$HOME` `$?`, history ↑/↓, context-aware **Tab** completion (Tab Tab — list of options; on phones — Tab ↑ ↓ buttons) |
 | ✅ **Auto-grading** | After you solve a task, press "Check": the trainer inspects the *system state* (users, permissions, ACLs, cron, disks, LVM, swap, mounts, SELinux, services, firewall, etc.), not the commands you typed |
 | 💡 **Error feedback** | When a check fails you get a specific hint under each ✗ ("group exists, but the setgid bit is missing", "LV is 190M, expected 280–320M — did you forget `-r`?"); risky steps raise an "are you sure?" warning; actions are logged — `journalctl`, `tail /var/log/messages` |
-| 🌍 **Five languages** | The interface switches between Russian, English, Turkish, Azerbaijani and German (selector in the header) |
+| 🌍 **Five languages** | The interface switches between English (default), Russian, Turkish, Azerbaijani and German (selector in the header) |
 | 📥 **Your own questions** | Paste text or load a `.txt` / `.md` / `.json` file. Dump formats like `Question 1 of 111` / `SIMULATION -` are recognized automatically |
 | 🧪 **Quizzes and practice** | Multiple-choice questions `A) B) C)` (single or multiple answers) and hands-on terminal tasks |
 | 🔁 **Clean environment** | Every task gets its own fresh system (disks `vda`/`vdb`/`vdc`, VG `rhel`); `SETUP:` can pre-create the users, files and partitions a task needs |
@@ -56,9 +56,10 @@ xdg-open index.html      # or just open the file in a browser
 The start screen offers two tracks and a set of session settings:
 
 1. **Choose a version** — **RHCSA 9** or **RHCSA 10** (two cards).
-2. **Choose a variant** — **A, B, C, D or E**, or **Random**. Each version has **5 full
-   variants of 24 tasks**, balanced across all ten objective groups; they differ in the actual
-   tasks and wording, not just order. Random avoids the variant you did last.
+2. **Choose a variant** — **A, B, C, D or E** (RHCSA 10 also has **F**), or **Random**. Each
+   version has **5 full variants of 24 tasks**, balanced across all ten objective groups; they
+   differ in the actual tasks and wording, not just order. RHCSA 10 additionally includes
+   **variant F**, a real-world mock exam of 21 tasks. Random avoids the variant you did last.
 3. **Settings:**
    - **Study** (hints + model solutions available) or **Exam** (hints, solutions and per-check
      breakdowns stay hidden until you finish — you just get pass/fail while you work).
@@ -165,7 +166,7 @@ JSON is supported too:
 | [`questions/rhcsa-ex200-current.txt`](questions/rhcsa-ex200-current.txt) | **24 tasks on the current EX200 exam objectives** (RHEL 10), across every topic: tools, operating the system, local storage and LVM, filesystems, deployment, networking, users and groups, security. All auto-graded. **Loaded by default.** |
 | [`questions/rhcsa-exam-111.txt`](questions/rhcsa-exam-111.txt) | **A full bank of 111 tasks** with model solutions (from the hands-on exam). Auto-graded where the simulator supports it (31 tasks); the rest show the solution and are marked by hand. Loaded via "Load questions". |
 | **RHEL 9 group** — `rhcsa9-exam-`[`A`](questions/rhcsa9-exam-A.txt) [`B`](questions/rhcsa9-exam-B.txt) [`C`](questions/rhcsa9-exam-C.txt) [`D`](questions/rhcsa9-exam-D.txt) [`E`](questions/rhcsa9-exam-E.txt) | **5 full-exam variants of 24 tasks each** for RHEL 9 candidates. All 10 objectives, in objective order, with per-task difficulty/time/hint. No Flatpak. 24 auto-graded tasks per variant. **Built into the exam-practice mode** (also loadable as files). |
-| **RHEL 10 group** — `rhcsa10-exam-`[`A`](questions/rhcsa10-exam-A.txt) [`B`](questions/rhcsa10-exam-B.txt) [`C`](questions/rhcsa10-exam-C.txt) [`D`](questions/rhcsa10-exam-D.txt) [`E`](questions/rhcsa10-exam-E.txt) | **5 full-exam variants of 24 tasks each** for RHEL 10 candidates. The same, plus RHEL 10 tasks: Flatpak and (variant A) a systemd timer — the two self-check tasks per variant are marked by hand; the other 22–23 are auto-graded. **Built into the exam-practice mode.** |
+| **RHEL 10 group** — `rhcsa10-exam-`[`A`](questions/rhcsa10-exam-A.txt) [`B`](questions/rhcsa10-exam-B.txt) [`C`](questions/rhcsa10-exam-C.txt) [`D`](questions/rhcsa10-exam-D.txt) [`E`](questions/rhcsa10-exam-E.txt) [`F`](questions/rhcsa10-exam-F.txt) | **Variants A–E: 5 full-exam variants of 24 tasks each** for RHEL 10 candidates — all 10 objectives, plus RHEL 10 tasks (Flatpak and, in variant A, a systemd timer); the two self-check tasks per variant are marked by hand, the other 22–23 auto-graded. **Variant F is a real-world mock exam of 21 tasks** (hostname/static IP, repos, ACLs, cron, web on a non-standard port, LVM, swap, autofs, systemd timer, sudo and more): **17 tasks auto-graded (58 checks), 4 self-check** (boot-time root-password reset, Flatpak, tuned, and the setuid-by-size `find`). **Built into the exam-practice mode.** |
 | [`questions/rhcsa-objectives-24.txt`](questions/rhcsa-objectives-24.txt) | **24 tasks, one to three per each of the 10 official RHCSA objective categories** (tools, software, scripts, operating the system, local storage, filesystems, deployment, networking, users/groups, security). 23 auto-graded, 1 (Flatpak) marked by hand. Loaded via "Load questions". |
 | [`questions/rhcsa10-mock.txt`](questions/rhcsa10-mock.txt) | **40 tasks from a recent RHCSA 10 mock exam** (networking/hostname, DNF repositories, SELinux port, users and groups, cron, chrony, grep/find, tar, umask, sudo, ACL, links, swap, LVM, at, systemd timer). 38 auto-graded, 2 marked by hand. Loaded via "Load questions". |
 | [`questions/rhcsa-sample-30.txt`](questions/rhcsa-sample-30.txt) | The earlier 30-task demo set. |
@@ -179,13 +180,14 @@ questions/rhcsa-ex200-current.txt     ← default free-study set (24 tasks, curr
 questions/rhcsa-exam-111.txt          ← full bank of 111 tasks
 questions/rhcsa9-exam-{A,B,C,D,E}.txt  ← RHEL 9 group: 5 variants of 24 tasks
 questions/rhcsa10-exam-{A,B,C,D,E}.txt ← RHEL 10 group: 5 variants of 24 tasks
+questions/rhcsa10-exam-F.txt           ← RHEL 10 real-world mock exam (21 tasks)
 questions/rhcsa-objectives-24.txt     ← 24 tasks across the 10 RHCSA objective categories
 questions/rhcsa10-mock.txt            ← RHCSA 10 mock exam (40 tasks)
 questions/rhcsa-sample-30.txt         ← earlier demo set
 assets/                               ← README screenshots
 ```
 
-The ten exam variants are also **embedded in `index.html`** so the exam-practice mode works
+The eleven exam variants are also **embedded in `index.html`** so the exam-practice mode works
 offline with no server; the `questions/*.txt` files are the readable source, kept in sync.
 
 No bundlers, frameworks or server: plain HTML, CSS and JavaScript. Questions and progress live only in your browser.
