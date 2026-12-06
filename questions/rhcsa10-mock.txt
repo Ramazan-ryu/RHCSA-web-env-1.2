@@ -36,8 +36,8 @@ restorecon -Rv /var/www/html
 systemctl enable --now httpd
 firewall-cmd --permanent --add-port=82/tcp
 firewall-cmd --reload
-CHECK: pkg httpd; enabled httpd; selinux enforcing; fw 82/tcp
-EXPLANATION: The real fix is labelling the port for SELinux (semanage port -a -t http_port_t -p tcp 82) and opening it in the firewall — both are needed because 82 is non-standard. SELinux/port labelling is practised on a VM; here the firewall and enforcing-mode parts auto-check.
+CHECK: pkg httpd; enabled httpd; selinux enforcing; fw 82/tcp; seport 82 http_port_t
+EXPLANATION: The real fix is labelling the port for SELinux (semanage port -a -t http_port_t -p tcp 82) and opening it in the firewall — both are needed because 82 is non-standard. The check covers the package, the service, enforcing mode, the firewall and the SELinux port label.
 
 Question 5 of 40
 RHCSA 10 — Users and groups. Create group sysmgrs. Create john and emma (password compedel, supplementary group sysmgrs). Create michael with a non-interactive shell, NOT a member of sysmgrs.

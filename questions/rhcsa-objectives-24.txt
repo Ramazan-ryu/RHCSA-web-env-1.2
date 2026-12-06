@@ -34,11 +34,12 @@ CHECK: repo BaseOS; pkg httpd
 EXPLANATION: config-manager --add-repo writes a .repo file under /etc/yum.repos.d with baseurl and enabled=1. Objective: configure RPM repositories and install packages.
 
 Question 5 of 24
-Manage software. (Self-check) Add the Flathub Flatpak repository and install the GNOME Text Editor app from it.
+Manage software. Add the Flathub Flatpak repository and install the GNOME Text Editor app from it.
 SOLUTION: flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
 flatpak install -y flathub org.gnome.TextEditor
 flatpak list
-EXPLANATION: Flatpak is a separate app distribution system from RPM. "remote-add" registers a repo; "install" fetches an app by its reverse-DNS id. This trainer does not emulate flatpak, so mark yourself after confirming the commands. Objective: configure Flatpak repositories and install Flatpak packages.
+CHECK: flatpakremote flathub; flatpakapp org.gnome.TextEditor
+EXPLANATION: Flatpak is a separate app distribution system from RPM. "remote-add" registers a repo; "install" fetches an app by its reverse-DNS id. The trainer emulates flatpak with an offline catalog; the check verifies the flathub remote and the installed app. Objective: configure Flatpak repositories and install Flatpak packages.
 
 Question 6 of 24
 Shell scripts. Write the script /root/checkfile.sh that takes one argument ($1) and, using an if/test, prints "<file> exists" when that path is a regular file and "<file> not found" otherwise. Make it executable.

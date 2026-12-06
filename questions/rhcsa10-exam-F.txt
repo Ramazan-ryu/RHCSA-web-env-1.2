@@ -72,8 +72,8 @@ firewall-cmd --reload
 semanage port -a -t http_port_t -p tcp 89
 semanage fcontext -a -t httpd_sys_content_t "/content/website(/.*)?"
 restorecon -Rv /content/website
-CHECK: enabled httpd; active httpd; fw 89/tcp
-EXPLANATION: Three things usually block a non-standard port: the service must be running, the firewall must allow the port, and SELinux must label the port (semanage port) and the content directory (fcontext + restorecon). Note: the simulator checks the service and firewall; the SELinux port/context labelling is not fully modelled, so verify it yourself on a real system.
+CHECK: enabled httpd; active httpd; fw 89/tcp; seport 89 http_port_t; fcrule /content/website/index.html httpd_sys_content_t; secontext /content/website/index.html httpd_sys_content_t
+EXPLANATION: Three things usually block a non-standard port: the service must be running, the firewall must allow the port, and SELinux must label the port (semanage port) and the content directory (fcontext + restorecon). The check covers the service, the firewall, the SELinux port label, the persistent fcontext rule and the applied file context.
 HINT: Start+enable httpd, open 89/tcp permanently and reload, then label the port for SELinux with semanage port -a -t http_port_t -p tcp 89.
 LEVEL: hard
 TIME: 12
@@ -244,10 +244,13 @@ TIME: 10
 Question 18 of 21
 Deploy & maintain. Configure Flatpak for user marc only: add the Flathub repository (from https://flathub.org/repo/flathub.flatpakrepo) named flatexam for that user, then install the Flatseal application from flatexam, all for user marc.
 SETUP: useradd marc
-SOLUTION: flatpak --user remote-add --if-not-exists flatexam https://flathub.org/repo/flathub.flatpakrepo
-flatpak --user install flatexam Flatseal
+SOLUTION: su - marc
+flatpak --user remote-add --if-not-exists flatexam https://flathub.org/repo/flathub.flatpakrepo
+flatpak --user install -y flatexam Flatseal
 flatpak --user list
-EXPLANATION: flatpak --user scopes the remote and the install to the current user's home, so run these as marc (not root). --if-not-exists avoids an error if the remote already exists. Note: this is a RHEL 10 objective and Flatpak is not modelled by the simulator, so this task is self-check.
+exit
+CHECK: flatpakremote flatexam user marc; flatpakapp com.github.tchx84.Flatseal user marc; noflatpakremote flatexam system
+EXPLANATION: flatpak --user scopes the remote and the install to the current user's home, so run these as marc (not root). --if-not-exists avoids an error if the remote already exists. The check verifies the remote and the app exist for marc only (not system-wide).
 HINT: As marc: flatpak --user remote-add --if-not-exists flatexam URL; flatpak --user install flatexam Flatseal.
 LEVEL: med
 TIME: 8

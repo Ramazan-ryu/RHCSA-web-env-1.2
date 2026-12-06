@@ -44,11 +44,12 @@ LEVEL: med
 TIME: 7
 
 Question 5 of 24
-Manage software. (Self-check) Add the Flathub Flatpak remote and install the app org.gnome.Maps from it.
+Manage software. Add the Flathub Flatpak remote and install the app org.gnome.Maps from it.
 SOLUTION: flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
 flatpak install -y flathub org.gnome.Maps
 flatpak list
-EXPLANATION: Flatpak is a separate app system from RPM (new in the RHEL 10 objectives). Not emulated here: self-mark after confirming the commands.
+CHECK: flatpakremote flathub; flatpakapp org.gnome.Maps
+EXPLANATION: Flatpak is a separate app system from RPM (new in the RHEL 10 objectives). The trainer emulates flatpak with an offline catalog; the check verifies the flathub remote and the installed app.
 HINT: flatpak remote-add to register Flathub, then flatpak install -y flathub APP.
 LEVEL: med
 TIME: 7
