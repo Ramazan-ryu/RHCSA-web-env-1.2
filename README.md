@@ -31,7 +31,7 @@ Load your own questions, solve them in a Red Hat terminal emulator, and the trai
 | 🔁 **Clean environment** | Every task gets its own fresh system (disks `vda`/`vdb`/`vdc`, VG `rhel`); `SETUP:` can pre-create the users, files and partitions a task needs |
 | 📊 **Progress** | Modes "in order", "shuffled", "new only", "mistakes only". Progress is stored in `localStorage` |
 | 💾 **Per-question save** | Every terminal task keeps its own system and terminal: move to another question and back, or reload the page, and your work is still there. Saving is automatic (after each command and when you leave a task); the **💾 Save** button saves immediately and shows "Saved ✓ HH:MM". **Start over** / **Reset environment** clears the saved work for that task |
-| 📖 **Exam-like help** | `man`, `man -k`, `apropos`, `<cmd> --help`, `help` |
+| 📖 **Exam-like help** | `man`, `man -k`, `apropos`, `<cmd> --help`, `help`; file-format pages too: `man systemd.service`, `man systemd.timer`, `man systemd.unit`, `man systemd.time`, `man pwquality.conf`, `man login.defs`, `man sudoers`, `man logger`, `man logrotate` |
 | 🌗 **Light and dark theme** | Follows the system theme |
 
 <details>
@@ -98,19 +98,20 @@ screen shows a per-objective breakdown and the topics worth reviewing.
 | Users and groups | `useradd` `usermod -aG` `userdel -r` `groupadd` `groupdel` `groupmod` `gpasswd` `passwd --stdin` `chage` `id` `groups` `getent` |
 | Text | `cat` `echo` `grep` `head` `tail` `wc` `sort` `uniq` `cut` `tr` `tee` `find … -exec` |
 | Packages and repositories | `dnf`/`yum install`, `dnf config-manager --add-repo`, `dnf repolist`, `rpm -q`. Without a configured `.repo`, installation fails — just like on a real system |
-| Services and network | `systemctl enable --now / start / status / is-enabled`, `firewall-cmd --permanent --add-service / --reload` |
-| Scheduler | `crontab -e / -l / -r -u user` with syntax checking, `at` / `atq` / `atrm` |
+| Services, timers and network | `systemctl enable --now / start / status / is-enabled / cat / daemon-reload / list-timers / list-unit-files`, unit files in `/etc/systemd/system` (your own `.service` + `.timer`, with real errors for a missing `[Timer]`, `[Install]` or script) and real templates in `/usr/lib/systemd/system` (`systemctl cat logrotate.timer`); `firewall-cmd --permanent --add-service / --reload` |
+| Scheduler and logging | `crontab -e / -l / -r -u user` with syntax checking, `at` / `atq` / `atrm`, `logger [-t TAG] [-p PRI]` (shows up in `journalctl -t TAG` and `/var/log/messages`) |
 | Disks and partitions | `lsblk` `blkid` `df` `free` `parted` (including `-s`) `fdisk` / `gdisk` (interactive) `partprobe` |
 | LVM | `pvcreate` `pvs` `pvdisplay` `pvremove` `vgcreate -s` `vgextend` `vgs` `vgdisplay` `vgremove` `lvcreate -l/-L -n` `lvextend [-r]` `lvreduce` `lvresize` `lvs` `lvdisplay` `lvremove` |
 | Filesystems and swap | `mkfs.ext4` / `mkfs.xfs` / `mkfs.vfat` / `mkfs -t`, `mkswap` `swapon [-a/-s]` `swapoff`, `mount [-a/-t]` `umount` `findmnt`, `resize2fs` `xfs_growfs` `e2fsck`. `/etc/fstab` is the source of truth: `mount -a` / `swapon -a` activate entries and complain about a bad line |
 | SELinux | `getenforce` `setenforce 0/1` `sestatus`, `getsebool` `setsebool -P`, `semanage fcontext -a/-d/-l`, `semanage port -a/-d/-m/-l`, `semanage boolean`, `restorecon -Rv`, `chcon`, `matchpathcon`, `ls -Z` |
-| Users switching and sudo | `su` / `su - USER` / `exit`, `sudo` (honours `/etc/sudoers` and `/etc/sudoers.d`), `sudo -i`, `runuser`, `visudo` / `sudoedit` (editor window). Non-root users get "Permission denied" for admin commands |
+| Passwords and account defaults | `passwd USER` asks for the new password twice (hidden) and applies `/etc/security/pwquality.conf` (`minlen`, `enforce_for_root`); `passwd --stdin` works piped or typed; `useradd` uses `UID_MIN` / `PASS_MAX_DAYS` from `/etc/login.defs`; `useradd -e` / `chage -E` set the expiry date |
+| Users switching and sudo | `su` / `su - USER` / `exit` (a non-root user is asked for the target user's password), `sudo` (honours `/etc/sudoers` and `/etc/sudoers.d`, skipping drop-ins with a `.` in the name), `sudo -i`, `sudo -l`, `runuser`, `visudo` / `visudo -f FILE` (refuses to save a syntax error; new drop-ins get mode 0440), `visudo -c`, `sudoedit` (editor window). Non-root users get "Permission denied" for admin commands |
 | Flatpak | `flatpak remote-add [--user] [--if-not-exists]`, `remotes`, `remote-delete`, `install [--user] [-y]`, `list`, `uninstall`, `search`, `info` — with an offline catalog of common apps (Flatseal, GNOME apps, Firefox, GIMP, VLC, …) |
 | Journal | `journalctl -u/-xe/-b/-p`, `tail /var/log/messages` — shows which service failed to start or which mount failed |
 | Misc | `hostnamectl set-hostname`, `nano` / `vim` (editor window), `history`, `clear` |
 
 > [!NOTE]
-> This is a **simulator**, not a virtual machine. Disks, partitions, LVM, swap, mounting and `/etc/fstab` are emulated, along with SELinux mode and booleans, sudo drop-ins, firewalld (permanent + runtime), cron/at, the system hostname, and a **basic static-IPv4 profile** via `nmcli con mod` (address / gateway / DNS / method) — those tasks are graded automatically. **Only partly or not** emulated: the full NetworkManager, IPv6, routing and `iptables`; kernel upgrade and GRUB; autofs, LDAP / NIS and the NFS **server** (exports); SSH key auth; and systemd-timer units (shown as **self-check** tasks). SELinux file contexts, port labels and Flatpak (system and `--user`) are emulated and graded automatically; the context policy covers the common RHCSA paths, not the full targeted policy. Containers are **not** in the current EX200 objectives, so there are none. Self-check tasks can be solved in the terminal, compared against the model solution, and marked "Solved / Wrong" by hand; practice the rest on a real VM (RHEL, Rocky Linux or AlmaLinux).
+> This is a **simulator**, not a virtual machine. Disks, partitions, LVM, swap, mounting and `/etc/fstab` are emulated, along with SELinux mode and booleans, sudo drop-ins, firewalld (permanent + runtime), cron/at, the system hostname, and a **basic static-IPv4 profile** via `nmcli con mod` (address / gateway / DNS / method) — those tasks are graded automatically. **Only partly or not** emulated: the full NetworkManager, IPv6, routing and `iptables`; kernel upgrade and GRUB; autofs, LDAP / NIS and the NFS **server** (exports); and SSH key auth (shown as **self-check** tasks). SELinux file contexts, port labels and Flatpak (system and `--user`) are emulated and graded automatically; the context policy covers the common RHCSA paths, not the full targeted policy. Containers are **not** in the current EX200 objectives, so there are none. Self-check tasks can be solved in the terminal, compared against the model solution, and marked "Solved / Wrong" by hand; practice the rest on a real VM (RHEL, Rocky Linux or AlmaLinux).
 
 ## 📝 Question format
 
@@ -144,7 +145,7 @@ Explanation: /etc/group — the list of groups and their members.
 | `perm P 2770` · `noexec P` · `othersread P` | permissions |
 | `owner P user:group` (or `:group`) | owner |
 | `acl P u:natasha rw-` | an ACL entry |
-| `contains P text` · `notcontains P text` · `anyfile DIR text` | file contents |
+| `contains P text` · `notcontains P text` · `anyfile DIR text` | file contents (extra spaces, tabs and spaces around `=` are tolerated) |
 | `user U` · `nouser U` · `uid U N` · `shell U SH` · `home U DIR` · `password U` · `locked U` | users |
 | `group G` · `nogroup G` · `gid G N` · `ingroup U G` · `notingroup U G` · `primary U G` | groups |
 | `cron U "23 14 * * *" command` · `atjob` | scheduler |
@@ -154,7 +155,9 @@ Explanation: /etc/group — the list of groups and their members.
 | `selinux enforcing/permissive` · `sebool NAME on/off` · `target NAME` | SELinux, boot target |
 | `seport 89 http_port_t [tcp]` · `fcrule P TYPE` · `secontext P TYPE` | SELinux port label, persistent fcontext rule, applied file context |
 | `flatpakremote NAME [system\|user [U]]` · `noflatpakremote …` · `flatpakapp ID [system\|user [U]]` | Flatpak remotes and apps |
-| `hostname NAME` · `maxdays U N` | misc |
+| `sudoer andrea nopasswd` · `sudoer %group` | sudo rights from `/etc/sudoers` or any drop-in (any editing method) |
+| `conf /etc/login.defs UID_MIN 8500` · `conf /etc/security/pwquality.conf minlen 16` | a config value (spaces, tabs or `=`; commented lines and `FILE.d/*.conf` drop-ins handled) |
+| `hostname NAME` · `maxdays U N` · `expires U 2026-12-31` | misc |
 
 </details>
 

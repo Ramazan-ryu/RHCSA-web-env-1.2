@@ -223,7 +223,8 @@ EXPLANATION: setenforce changes the current mode (set SELINUX=enforcing in /etc/
 Question 24 of 24
 Manage security. Grant the group ops full sudo privileges by creating a drop-in file /etc/sudoers.d/ops, and set its permissions to 440.
 SETUP: groupadd ops
-SOLUTION: echo "%ops ALL=(ALL) ALL" > /etc/sudoers.d/ops
+SOLUTION: # With visudo: visudo -f /etc/sudoers.d/ops  and add:  %ops ALL=(ALL) ALL   (visudo checks the syntax and creates the file with mode 440)
+echo "%ops ALL=(ALL) ALL" > /etc/sudoers.d/ops
 chmod 440 /etc/sudoers.d/ops
 CHECK: contains /etc/sudoers.d/ops %ops; contains /etc/sudoers.d/ops ALL; perm /etc/sudoers.d/ops 440
 EXPLANATION: A drop-in under /etc/sudoers.d keeps changes out of the main sudoers file; "%group" denotes a group rule. Objective: configure privileged access (default file permissions covered in Q3's umask-style perms).

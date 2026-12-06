@@ -127,8 +127,8 @@ echo ingress123 | passwd --stdin valtery
 chage -M 10 valtery
 id valtery
 chage -l valtery
-CHECK: uid valtery 9001; shell valtery /bin/sh; home valtery /rhome/valtery; ingroup valtery temp_dev; password valtery; maxdays valtery 10
-EXPLANATION: useradd options: -u UID, -c comment, -s shell, -d home, -G supplementary group, -e account-expiry date. chage -M sets the maximum password age (how often it must change) — that is different from -E, the account-expiry date, which useradd -e set here. Note: the simulator does not verify the expiry date or the comment field; confirm those with chage -l and getent passwd.
+CHECK: uid valtery 9001; shell valtery /bin/sh; home valtery /rhome/valtery; ingroup valtery temp_dev; password valtery; maxdays valtery 10; expires valtery 2026-12-31
+EXPLANATION: useradd options: -u UID, -c comment, -s shell, -d home, -G supplementary group, -e account-expiry date. chage -M sets the maximum password age (how often it must change) — that is different from -E, the account-expiry date, which useradd -e set here. chage -M 10 -E 2026-12-31 valtery sets both at once; confirm with chage -l valtery. passwd valtery (interactive) or echo PASS | passwd --stdin valtery sets the password.
 HINT: useradd -u 9001 -c "rhcsa-user" -s /bin/sh -d /rhome/valtery -G temp_dev -e 2026-12-31 valtery; set the password; chage -M 10.
 LEVEL: med
 TIME: 10
@@ -179,19 +179,24 @@ TIME: 5
 
 Question 14 of 21
 Users & groups. Set defaults for new users: default password validity of 14 days, first UID for new users 8500, and a minimum password length of 16.
-SOLUTION: echo "PASS_MAX_DAYS 14" >> /etc/login.defs
+SOLUTION: # Edit in place (recommended): vim /etc/login.defs  ->  PASS_MAX_DAYS 14  and  UID_MIN 8500
+#                              vim /etc/security/pwquality.conf  ->  minlen = 16  (remove the leading #)
+# Or append - the last value in the file wins:
+echo "PASS_MAX_DAYS 14" >> /etc/login.defs
 echo "UID_MIN 8500" >> /etc/login.defs
-mkdir -p /etc/security
 echo "minlen = 16" >> /etc/security/pwquality.conf
-CHECK: contains /etc/login.defs "PASS_MAX_DAYS 14"; contains /etc/login.defs "UID_MIN 8500"; contains /etc/security/pwquality.conf "minlen = 16"
-EXPLANATION: /etc/login.defs holds useradd defaults: PASS_MAX_DAYS (default password validity) and UID_MIN (first auto-assigned UID). Minimum password length comes from pwquality: minlen in /etc/security/pwquality.conf. On a real system edit the existing keys in place rather than appending duplicates.
+grep -E "^(PASS_MAX_DAYS|UID_MIN)" /etc/login.defs
+grep minlen /etc/security/pwquality.conf
+CHECK: conf /etc/login.defs PASS_MAX_DAYS 14; conf /etc/login.defs UID_MIN 8500; conf /etc/security/pwquality.conf minlen 16
+EXPLANATION: /etc/login.defs holds useradd defaults: PASS_MAX_DAYS (default password validity) and UID_MIN (first auto-assigned UID). Minimum password length comes from pwquality: minlen in /etc/security/pwquality.conf. Spaces or tabs between key and value both work; a line starting with # does not count. Test it: a new user (useradd test) now gets UID 8500, and passwd with a short password prints "BAD PASSWORD: The password is shorter than 16 characters". See man login.defs and man pwquality.conf.
 HINT: Set PASS_MAX_DAYS and UID_MIN in /etc/login.defs; set minlen=16 in /etc/security/pwquality.conf.
 LEVEL: med
 TIME: 8
 
 Question 15 of 21
 Deploy & maintain. Configure a recurring job with a systemd timer. The script /usr/local/bin/lookup must search for files under /var/log/lookup_ex200/ and save the found paths to /root/lookup_output/lookup_ex200.txt and be executable. A service unit lookup.service must run the script, and a timer unit lookup.timer must trigger it every 2 minutes; enable and start the timer.
-SOLUTION: mkdir -p /root/lookup_output
+SOLUTION: # Template to copy from: systemctl cat logrotate.timer   (man systemd.timer)
+mkdir -p /root/lookup_output
 echo '#!/bin/bash' > /usr/local/bin/lookup
 echo 'find /var/log/lookup_ex200/ -type f > /root/lookup_output/lookup_ex200.txt' >> /usr/local/bin/lookup
 chmod 0755 /usr/local/bin/lookup
@@ -211,8 +216,8 @@ echo "[Install]" >> /etc/systemd/system/lookup.timer
 echo "WantedBy=timers.target" >> /etc/systemd/system/lookup.timer
 systemctl daemon-reload
 systemctl enable --now lookup.timer
-CHECK: file /usr/local/bin/lookup; perm /usr/local/bin/lookup 755; contains /usr/local/bin/lookup /var/log/lookup_ex200; contains /etc/systemd/system/lookup.service ExecStart=/usr/local/bin/lookup; contains /etc/systemd/system/lookup.timer OnCalendar
-EXPLANATION: A .service of Type=oneshot runs the script; the paired .timer with OnCalendar=*:0/2 fires every 2 minutes and Unit= points at the service. Enable+start the .timer (not the service). Note: the simulator checks the files you wrote but does not run the timer — verify with systemctl list-timers on a real system.
+CHECK: file /usr/local/bin/lookup; perm /usr/local/bin/lookup 755; contains /usr/local/bin/lookup /var/log/lookup_ex200; contains /etc/systemd/system/lookup.service ExecStart=/usr/local/bin/lookup; contains /etc/systemd/system/lookup.timer OnCalendar; enabled lookup.timer; active lookup.timer
+EXPLANATION: A .service of Type=oneshot runs the script; the paired .timer with OnCalendar=*:0/2 fires every 2 minutes and Unit= points at the service. Enable+start the .timer (not the service). Check with systemctl list-timers. A real timer to copy from: systemctl cat logrotate.timer; see man systemd.timer and man systemd.time.
 HINT: Make the script executable; write lookup.service (ExecStart) and lookup.timer (OnCalendar=*:0/2, Unit=lookup.service); daemon-reload; enable --now lookup.timer.
 LEVEL: hard
 TIME: 12
@@ -220,10 +225,16 @@ TIME: 12
 Question 16 of 21
 Security. Give user andrea sudo privileges to administer the system without being prompted for a password.
 SETUP: useradd andrea
-SOLUTION: echo "andrea ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/andrea
-CHECK: contains /etc/sudoers.d/andrea andrea; contains /etc/sudoers.d/andrea NOPASSWD:ALL
-EXPLANATION: A drop-in file in /etc/sudoers.d grants sudo. NOPASSWD:ALL lets the user run any command without entering a password. Edit sudoers files with visudo (or visudo -f /etc/sudoers.d/andrea) so syntax is validated.
-HINT: Create /etc/sudoers.d/andrea with: andrea ALL=(ALL) NOPASSWD:ALL.
+SOLUTION: # With visudo (checks the syntax): visudo -f /etc/sudoers.d/andrea  and add the line:
+#   andrea ALL=(ALL) NOPASSWD: ALL
+# (editing /etc/sudoers itself with plain "visudo" works too)
+# Or in one command:
+echo "andrea ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/andrea
+chmod 440 /etc/sudoers.d/andrea
+visudo -c
+CHECK: sudoer andrea nopasswd
+EXPLANATION: A drop-in file in /etc/sudoers.d grants sudo. NOPASSWD:ALL lets the user run any command without entering a password. Edit sudoers files with visudo (or visudo -f /etc/sudoers.d/andrea): it refuses to save a line with a syntax error. The check accepts the rule in /etc/sudoers or in any drop-in (sudo ignores drop-ins with a "." in the name).
+HINT: visudo -f /etc/sudoers.d/andrea, then: andrea ALL=(ALL) NOPASSWD: ALL
 LEVEL: easy
 TIME: 5
 

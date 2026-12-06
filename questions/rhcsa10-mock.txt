@@ -173,17 +173,21 @@ EXPLANATION: umask 022 gives files 644 and directories 755. ~/.bashrc applies it
 Question 20 of 40
 RHCSA 10 — Passwordless sudo for a user. Configure sudo so that user student can run any command as root without a password prompt.
 SETUP: useradd student
-SOLUTION: echo "student ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/student
+SOLUTION: # With visudo: visudo -f /etc/sudoers.d/student  and add:  student ALL=(ALL) NOPASSWD: ALL
+echo "student ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/student
 chmod 440 /etc/sudoers.d/student
-CHECK: contains /etc/sudoers.d/student NOPASSWD
+visudo -c
+CHECK: sudoer student nopasswd
 EXPLANATION: A drop-in file in /etc/sudoers.d/ is the safe way; NOPASSWD removes the password prompt. Edit with visudo -f to validate syntax.
 
 Question 21 of 40
 RHCSA 10 — Passwordless sudo for a group. Allow members of group linux_admins to run any command via sudo without a password.
 SETUP: groupadd linux_admins
-SOLUTION: echo "%linux_admins ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/linux_admins
+SOLUTION: # With visudo: visudo -f /etc/sudoers.d/linux_admins  and add:  %linux_admins ALL=(ALL) NOPASSWD: ALL
+echo "%linux_admins ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/linux_admins
 chmod 440 /etc/sudoers.d/linux_admins
-CHECK: contains /etc/sudoers.d/linux_admins %linux_admins; contains /etc/sudoers.d/linux_admins NOPASSWD
+visudo -c
+CHECK: sudoer %linux_admins nopasswd
 EXPLANATION: A %group line grants sudo to a whole group.
 
 Question 22 of 40
@@ -377,34 +381,43 @@ EXPLANATION: A case "$1" in ... esac block dispatches on the first positional pa
 
 Question 38 of 40
 RHCSA 10 — Default values for new users. Set the default password maximum age to 45 days and the first UID used for new users to 2500.
-SOLUTION: sed -i 's/^PASS_MAX_DAYS.*/PASS_MAX_DAYS\t45/' /etc/login.defs
-sed -i 's/^UID_MIN.*/UID_MIN\t\t\t2500/' /etc/login.defs
-grep -E "PASS_MAX_DAYS|UID_MIN" /etc/login.defs
-EXPLANATION: /etc/login.defs holds system-wide account defaults: PASS_MAX_DAYS and UID_MIN. Self-check: sed is not emulated here, so edit /etc/login.defs with nano/vi (nano /etc/login.defs) and verify with grep; practise the sed form on a VM.
+SOLUTION: # Edit in place: vim /etc/login.defs  ->  PASS_MAX_DAYS 45  and  UID_MIN 2500
+# (on a real system also: sed -i 's/^PASS_MAX_DAYS.*/PASS_MAX_DAYS\t45/' /etc/login.defs)
+# Or append - the last value in the file wins:
+echo "PASS_MAX_DAYS 45" >> /etc/login.defs
+echo "UID_MIN 2500" >> /etc/login.defs
+grep -E "^(PASS_MAX_DAYS|UID_MIN)" /etc/login.defs
+CHECK: conf /etc/login.defs PASS_MAX_DAYS 45; conf /etc/login.defs UID_MIN 2500
+EXPLANATION: /etc/login.defs holds the defaults useradd applies to NEW users: PASS_MAX_DAYS and UID_MIN (existing users keep theirs; change them with chage -M). Spaces or tabs between key and value both work; commented lines do not count. Test: useradd test; id test shows UID 2500. See man login.defs.
 
 Question 39 of 40
 RHCSA 10 — User with aging, home, umask, comment, shell. Create charlotte: password expires 2025-12-31, home /var/ftp, default umask 022, comment "XBank User", shell /sbin/nologin.
 SOLUTION: useradd -d /var/ftp -c "XBank User" -s /sbin/nologin charlotte
 chage -E 2025-12-31 charlotte
-CHECK: home charlotte /var/ftp; shell charlotte /sbin/nologin
-EXPLANATION: -d sets the home directory, -c the comment, -s the shell; chage -E sets the account/password expiry date. (The expiry date and per-user umask are checked on a VM.)
+CHECK: home charlotte /var/ftp; shell charlotte /sbin/nologin; expires charlotte 2025-12-31
+EXPLANATION: -d sets the home directory, -c the comment, -s the shell; chage -E sets the account/password expiry date. Confirm with chage -l charlotte. (The per-user umask is not checked here.)
 
 Question 40 of 40
-RHCSA 10 — Recurring job with a systemd timer (self-check). Create /usr/local/bin/log_capture that lists /tmp into /root/log_output/system_logs.trc; a log_capture.service that runs it; and a log_capture.timer that fires every 1 minute, enabled and active.
+RHCSA 10 — Recurring job with a systemd timer. Create /usr/local/bin/log_capture that lists /tmp into /root/log_output/system_logs.trc; a log_capture.service that runs it; and a log_capture.timer that fires every 1 minute, enabled and active.
 SOLUTION: mkdir -p /root/log_output /usr/local/bin
-cat > /usr/local/bin/log_capture <<'EOS'
-#!/bin/bash
-ls /tmp > /root/log_output/system_logs.trc
-EOS
+echo '#!/bin/bash' > /usr/local/bin/log_capture
+echo 'ls /tmp > /root/log_output/system_logs.trc' >> /usr/local/bin/log_capture
 chmod +x /usr/local/bin/log_capture
-# /etc/systemd/system/log_capture.service
-#   [Unit] Description=Capture /tmp listing
-#   [Service] Type=oneshot ExecStart=/usr/local/bin/log_capture
-# /etc/systemd/system/log_capture.timer
-#   [Unit] Description=Run log_capture every minute
-#   [Timer] OnCalendar=*:0/1  (or OnUnitActiveSec=1min)  Persistent=true
-#   [Install] WantedBy=timers.target
+# Template to copy from: systemctl cat logrotate.timer   (man systemd.timer)
+echo "[Unit]" > /etc/systemd/system/log_capture.service
+echo "Description=Capture /tmp listing" >> /etc/systemd/system/log_capture.service
+echo "[Service]" >> /etc/systemd/system/log_capture.service
+echo "Type=oneshot" >> /etc/systemd/system/log_capture.service
+echo "ExecStart=/usr/local/bin/log_capture" >> /etc/systemd/system/log_capture.service
+echo "[Unit]" > /etc/systemd/system/log_capture.timer
+echo "Description=Run log_capture every minute" >> /etc/systemd/system/log_capture.timer
+echo "[Timer]" >> /etc/systemd/system/log_capture.timer
+echo "OnCalendar=*:0/1" >> /etc/systemd/system/log_capture.timer
+echo "Persistent=true" >> /etc/systemd/system/log_capture.timer
+echo "[Install]" >> /etc/systemd/system/log_capture.timer
+echo "WantedBy=timers.target" >> /etc/systemd/system/log_capture.timer
 systemctl daemon-reload
 systemctl enable --now log_capture.timer
 systemctl list-timers
-EXPLANATION: systemd timers are an RHCSA 10 objective but are not emulated in this browser trainer, so this task is self-check: create matching NAME.service and NAME.timer in /etc/systemd/system/, daemon-reload, then enable --now the .timer. Verify with systemctl list-timers and journalctl -u NAME.service. Practise it on a real VM.
+CHECK: file /usr/local/bin/log_capture; contains /usr/local/bin/log_capture /root/log_output/system_logs.trc; contains /etc/systemd/system/log_capture.service ExecStart=/usr/local/bin/log_capture; contains /etc/systemd/system/log_capture.timer OnCalendar; enabled log_capture.timer; active log_capture.timer
+EXPLANATION: Create matching NAME.service (Type=oneshot, ExecStart= the script) and NAME.timer (OnCalendar=*:0/1 or OnUnitActiveSec=1min, WantedBy=timers.target) in /etc/systemd/system/, run systemctl daemon-reload, then enable --now the .timer. Verify with systemctl list-timers.

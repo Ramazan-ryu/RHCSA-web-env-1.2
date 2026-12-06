@@ -288,7 +288,8 @@ TIME: 8
 Question 24 of 24
 Manage security. Grant group wheel2 full sudo rights via /etc/sudoers.d/wheel2, mode 440.
 SETUP: groupadd wheel2
-SOLUTION: echo "%wheel2 ALL=(ALL) ALL" > /etc/sudoers.d/wheel2
+SOLUTION: # With visudo: visudo -f /etc/sudoers.d/wheel2  and add:  %wheel2 ALL=(ALL) ALL   (visudo checks the syntax and creates the file with mode 440)
+echo "%wheel2 ALL=(ALL) ALL" > /etc/sudoers.d/wheel2
 chmod 440 /etc/sudoers.d/wheel2
 CHECK: contains /etc/sudoers.d/wheel2 %wheel2; contains /etc/sudoers.d/wheel2 ALL; perm /etc/sudoers.d/wheel2 440
 EXPLANATION: A drop-in in /etc/sudoers.d keeps changes modular; %group denotes a group rule.

@@ -227,6 +227,7 @@ SETUP: groupadd admins
 SOLUTION: setenforce 1
 getenforce
 setsebool -P httpd_enable_homedirs on
+# With visudo: visudo -f /etc/sudoers.d/admins  and add:  %admins ALL=(ALL) ALL   (visudo checks the syntax and creates the file with mode 440)
 echo "%admins ALL=(ALL) ALL" > /etc/sudoers.d/admins
 CHECK: selinux enforcing; sebool httpd_enable_homedirs on; contains /etc/sudoers.d/admins "%admins"
 EXPLANATION: setenforce 1 switches to enforcing now; set SELINUX=enforcing in /etc/selinux/config to make it permanent. setsebool -P makes a boolean change persistent. A %group line in /etc/sudoers.d grants sudo to a whole group.
