@@ -1,4 +1,4 @@
-Question 1 of 24
+Question 1 of 27
 Essential tools. The file /root/src.txt has several lines. Save every line containing "fail", in order, to /root/match.txt.
 SETUP: echo "fail one" > /root/src.txt
 echo "other two" >> /root/src.txt
@@ -11,7 +11,7 @@ HINT: grep PATTERN FILE prints matching lines; redirect with > to the new file.
 LEVEL: easy
 TIME: 5
 
-Question 2 of 24
+Question 2 of 27
 Essential tools. Create the archive /root/backup.tar.bz2 of the directory /home, compressed with bzip2.
 SOLUTION: tar cjf /root/backup.tar.bz2 /home
 tar tjf /root/backup.tar.bz2
@@ -21,7 +21,7 @@ HINT: tar cjf creates a bzip2 archive; name the file last argument first.
 LEVEL: easy
 TIME: 5
 
-Question 3 of 24
+Question 3 of 27
 Essential tools. For /etc/hosts create a hard link /root/hosts.hard and a symbolic link /root/hosts.sym.
 SOLUTION: ln /etc/hosts /root/hosts.hard
 ln -s /etc/hosts /root/hosts.sym
@@ -32,7 +32,7 @@ HINT: ln makes a hard link; add -s for a symbolic link.
 LEVEL: easy
 TIME: 5
 
-Question 4 of 24
+Question 4 of 27
 Manage software. Configure access to the repository at http://repo.lab.local/BaseOS and install the nginx package from it.
 SOLUTION: dnf config-manager --add-repo http://repo.lab.local/BaseOS
 dnf install -y nginx
@@ -43,7 +43,7 @@ HINT: dnf config-manager --add-repo URL, then dnf install -y PKG.
 LEVEL: med
 TIME: 7
 
-Question 5 of 24
+Question 5 of 27
 Manage software. Install the rsync package (a repository is already configured in SETUP) and confirm it is installed.
 SETUP: dnf config-manager --add-repo http://repo.lab.local/BaseOS
 SOLUTION: dnf install -y rsync
@@ -54,7 +54,7 @@ HINT: dnf install -y PKG; verify with rpm -q PKG.
 LEVEL: med
 TIME: 7
 
-Question 6 of 24
+Question 6 of 27
 Shell scripts. Write /root/isfile.sh that takes one argument ($1) and, using if/test, prints "<arg> exists" if it is a regular file, else "<arg> not found". Make it executable.
 SOLUTION: echo '#!/bin/bash' > /root/isfile.sh
 echo 'if [ -f "$1" ]; then' >> /root/isfile.sh
@@ -69,7 +69,7 @@ HINT: Use if [ -f "$1" ]; then ... else ... fi, and chmod +x the file.
 LEVEL: med
 TIME: 9
 
-Question 7 of 24
+Question 7 of 27
 Shell scripts. Write /root/eacharg.sh that loops over all command-line arguments with a for loop and prints "Arg: <value>" for each. Make it executable.
 SOLUTION: echo '#!/bin/bash' > /root/eacharg.sh
 echo 'for a in "$@"; do' >> /root/eacharg.sh
@@ -82,7 +82,7 @@ HINT: for a in "$@"; do echo "Arg: $a"; done.
 LEVEL: med
 TIME: 9
 
-Question 8 of 24
+Question 8 of 27
 Operate running systems. Set the system's default boot target to the multi-user target.
 SOLUTION: systemctl set-default multi-user.target
 systemctl get-default
@@ -92,7 +92,7 @@ HINT: systemctl set-default TARGET.target.
 LEVEL: med
 TIME: 6
 
-Question 9 of 24
+Question 9 of 27
 Operate running systems. Make the system journal persistent across reboots (stored in /var/log/journal).
 SETUP: mkdir -p /etc/systemd
 echo "[Journal]" > /etc/systemd/journald.conf
@@ -105,20 +105,20 @@ HINT: Set Storage=persistent in /etc/systemd/journald.conf and create /var/log/j
 LEVEL: med
 TIME: 6
 
-Question 10 of 24
-Configure local storage. Add a swap area of about 640 MiB on /dev/vdb, activated automatically at boot, without destroying existing data.
-SOLUTION: parted -s /dev/vdb mklabel gpt
-parted -s /dev/vdb mkpart primary 1MiB 641MiB
+Question 10 of 27
+Configure local storage. Add a swap area of about 640 MiB on /dev/vdb. /dev/vdb must use an MBR (msdos) partition table, and the swap must be activated automatically at boot.
+SOLUTION: parted -s /dev/vdb mklabel msdos
+parted -s /dev/vdb mkpart primary linux-swap 1MiB 641MiB
 mkswap /dev/vdb1
 echo "/dev/vdb1 none swap defaults 0 0" >> /etc/fstab
 swapon -a
-CHECK: swap 580
-EXPLANATION: mkswap formats the partition; the fstab swap line activates it at boot.
-HINT: parted a partition, mkswap it, add an fstab swap line, then swapon -a.
+CHECK: swap 580; disklabel vdb msdos
+EXPLANATION: mkswap formats the partition; the fstab swap line activates it at boot. An MBR (msdos) disk holds at most 4 primary partitions (use an extended partition with logical ones for more), and parted mkpart needs the type: primary.
+HINT: parted -s DISK mklabel msdos; parted -s DISK mkpart primary linux-swap 1MiB SIZE; mkswap; fstab swap line; swapon -a.
 LEVEL: hard
 TIME: 14
 
-Question 11 of 24
+Question 11 of 27
 Configure local storage. On /dev/vdc create a partition, a physical volume, the volume group vgstore, and a 500 MiB logical volume lvstore formatted ext4.
 SOLUTION: parted -s /dev/vdc mklabel gpt
 parted -s /dev/vdc mkpart primary 1MiB 1GiB
@@ -132,7 +132,7 @@ HINT: Build the stack in order: parted -> pvcreate -> vgcreate -> lvcreate -L 50
 LEVEL: hard
 TIME: 13
 
-Question 12 of 24
+Question 12 of 27
 Configure local storage. The volume group vgstore already exists on /dev/vdc1. Non-destructively add a PV from /dev/vdb and extend vgstore onto it.
 SETUP: parted -s /dev/vdc mklabel gpt
 parted -s /dev/vdc mkpart primary 1MiB 1GiB
@@ -148,7 +148,7 @@ HINT: Make a new partition + pvcreate on the second disk, then vgextend VG /dev/
 LEVEL: hard
 TIME: 13
 
-Question 13 of 24
+Question 13 of 27
 Create and configure file systems. Create a 450 MiB logical volume lvfiles in VG vgfiles on /dev/vdb, format it xfs, and mount it at /mnt/files persistently (by UUID or LABEL is fine).
 SOLUTION: parted -s /dev/vdb mklabel gpt
 parted -s /dev/vdb mkpart primary 1MiB 1GiB
@@ -165,7 +165,7 @@ HINT: After mkfs, add an /etc/fstab line (device/UUID/LABEL, mountpoint, fstype,
 LEVEL: hard
 TIME: 13
 
-Question 14 of 24
+Question 14 of 27
 Create and configure file systems. The xfs logical volume expand (VG vgexp) is mounted at /mnt/grow and is 220 MiB. Extend the LV and its filesystem by 180 MiB without unmounting or losing data.
 SETUP: parted -s /dev/vdc mklabel gpt
 parted -s /dev/vdc mkpart primary 1MiB 2GiB
@@ -184,7 +184,7 @@ HINT: lvextend -r -L +SIZE /dev/VG/LV grows the volume and the mounted xfs toget
 LEVEL: hard
 TIME: 13
 
-Question 15 of 24
+Question 15 of 27
 Deploy, configure, and maintain systems. Schedule a cron job for user olivia that runs "/usr/local/bin/sync.sh" on the schedule 45 3 * * 6.
 SETUP: useradd olivia
 SOLUTION: crontab -e -u olivia
@@ -196,7 +196,7 @@ HINT: crontab -e -u USER, then a line "min hour dom mon dow COMMAND".
 LEVEL: med
 TIME: 8
 
-Question 16 of 24
+Question 16 of 27
 Deploy, configure, and maintain systems. As root, schedule a one-time at job that writes "done" into /root/at2.log at 22:15.
 SOLUTION: echo 'echo "done" > /root/at2.log' | at 22:15
 atq
@@ -206,7 +206,7 @@ HINT: echo 'COMMAND' | at HH:MM schedules a one-time job; check with atq.
 LEVEL: med
 TIME: 8
 
-Question 17 of 24
+Question 17 of 27
 Deploy, configure, and maintain systems. Configure the system as a chrony time client of ntp.lab.example.com and make chronyd running and enabled at boot.
 SETUP: echo "pool 2.pool.ntp.org iburst" > /etc/chrony.conf
 SOLUTION: echo "server ntp.lab.example.com iburst" >> /etc/chrony.conf
@@ -218,7 +218,7 @@ HINT: Add a "server HOST iburst" line to /etc/chrony.conf and enable --now chron
 LEVEL: med
 TIME: 8
 
-Question 18 of 24
+Question 18 of 27
 Manage basic networking. Set the hostname to app2.example.com and give connection "System eth0" the static IPv4 192.168.56.40/24, gateway 192.168.56.1, DNS 192.168.56.1.
 SOLUTION: hostnamectl set-hostname app2.example.com
 nmcli con mod "System eth0" ipv4.method manual ipv4.addresses 192.168.56.40/24 ipv4.gateway 192.168.56.1 ipv4.dns 192.168.56.1
@@ -229,7 +229,7 @@ HINT: hostnamectl set-hostname NAME; nmcli con mod "System eth0" ipv4.method man
 LEVEL: med
 TIME: 8
 
-Question 19 of 24
+Question 19 of 27
 Manage basic networking. Open TCP port 9090/tcp permanently in the default firewall zone and reload firewalld.
 SOLUTION: firewall-cmd --permanent --add-port=9090/tcp
 firewall-cmd --reload
@@ -240,7 +240,7 @@ HINT: firewall-cmd --permanent --add-port=PORT/tcp, then firewall-cmd --reload.
 LEVEL: med
 TIME: 8
 
-Question 20 of 24
+Question 20 of 27
 Manage users and groups. Create user oscar with UID 3600, login shell /bin/bash, and password LabPass42!.
 SOLUTION: useradd -u 3600 -s /bin/bash oscar
 echo 'LabPass42!' | passwd --stdin oscar
@@ -250,7 +250,7 @@ HINT: useradd -u UID -s SHELL NAME, then echo PASS | passwd --stdin NAME.
 LEVEL: easy
 TIME: 6
 
-Question 21 of 24
+Question 21 of 27
 Manage users and groups. Create group support and add users tom and sara to it as a supplementary group.
 SETUP: useradd tom
 useradd sara
@@ -263,7 +263,7 @@ HINT: groupadd NAME; usermod -aG NAME USER for each member (keep -a!).
 LEVEL: easy
 TIME: 6
 
-Question 22 of 24
+Question 22 of 27
 Manage users and groups. User bruno already exists. Set the maximum password age so it must change every 75 days.
 SETUP: useradd bruno
 echo redhat | passwd --stdin bruno
@@ -275,7 +275,7 @@ HINT: chage -M DAYS USER sets the maximum password age.
 LEVEL: easy
 TIME: 6
 
-Question 23 of 24
+Question 23 of 27
 Manage security. Put SELinux into enforcing mode and turn the boolean use_nfs_home_dirs on persistently.
 SETUP: setenforce 0
 SOLUTION: setenforce 1
@@ -288,7 +288,7 @@ HINT: setenforce 1 for enforcing; setsebool -P BOOLEAN on makes the boolean pers
 LEVEL: med
 TIME: 8
 
-Question 24 of 24
+Question 24 of 27
 Manage security. Grant group siteadmin full sudo rights via /etc/sudoers.d/siteadmin, mode 440.
 SETUP: groupadd siteadmin
 SOLUTION: # With visudo: visudo -f /etc/sudoers.d/siteadmin  and add:  %siteadmin ALL=(ALL) ALL   (visudo checks the syntax and creates the file with mode 440)
@@ -299,3 +299,82 @@ EXPLANATION: A drop-in in /etc/sudoers.d keeps changes modular; %group denotes a
 HINT: Write "%GROUP ALL=(ALL) ALL" into /etc/sudoers.d/GROUP and chmod 440 it.
 LEVEL: med
 TIME: 8
+
+Question X of Y
+Manage security. httpd must serve the content of the directory /srv/web (DocumentRoot is already set) on port 80, but http://localhost/ answers "403 Forbidden". Find the cause and fix it permanently — the fix must survive a file system relabel — with SELinux in enforcing mode.
+SETUP: dnf config-manager --add-repo http://repo.example.com/AppStream
+dnf install -y httpd
+mkdir -p /srv/web
+echo 'custom docroot D' > /srv/web/index.html
+echo 'ServerRoot "/etc/httpd"' > /etc/httpd/conf/httpd.conf
+echo 'Listen 80' >> /etc/httpd/conf/httpd.conf
+echo 'DocumentRoot "/srv/web"' >> /etc/httpd/conf/httpd.conf
+restorecon -R /srv/web
+systemctl enable --now httpd
+SOLUTION: curl http://localhost/
+ls -Zd /srv/web /srv/web/index.html
+ausearch -m AVC -ts recent
+semanage fcontext -a -t httpd_sys_content_t "/srv/web(/.*)?"
+restorecon -Rv /srv/web
+curl http://localhost/
+CHECK: selinux enforcing; fcrule /srv/web/index.html httpd_sys_content_t; secontext /srv/web/index.html httpd_sys_content_t; httpok http://localhost/ custom docroot D
+EXPLANATION: Files under /srv get var_t, which httpd_t may not read (AVC denied). chcon would be undone by a relabel; semanage fcontext adds a persistent rule and restorecon applies it. man semanage-fcontext has this exact example.
+HINT: semanage fcontext -a -t httpd_sys_content_t "/DIR(/.*)?" then restorecon -Rv /DIR.
+LEVEL: hard
+TIME: 12
+
+Question X of Y
+Manage containers. As the user elena (password redhat), install the container tools if needed and build a container image named docs with tag 1.0 from the Containerfile already in /home/elena/build. Then, still as elena, run a detached container named docs from that image that publishes host port 8084 to container port 8080. http://localhost:8084/ must show the page built into the image.
+SETUP: dnf config-manager --add-repo http://repo.example.com/AppStream
+useradd elena
+echo redhat | passwd --stdin elena
+mkdir -p /home/elena/build
+echo 'FROM registry.access.redhat.com/ubi9/httpd-24' > /home/elena/build/Containerfile
+echo 'COPY index.html /var/www/html/index.html' >> /home/elena/build/Containerfile
+echo 'EXPOSE 8080' >> /home/elena/build/Containerfile
+echo 'docs build page' > /home/elena/build/index.html
+chown -R elena:elena /home/elena/build
+SOLUTION: dnf install -y container-tools
+ssh elena@localhost
+cd ~/build
+cat Containerfile
+podman build -t docs:1.0 .
+podman images
+podman run -d --name docs -p 8084:8080 localhost/docs:1.0
+podman ps
+curl http://localhost:8084/
+exit
+CHECK: pkg podman; cimage elena localhost/docs:1.0; container elena docs localhost/docs:1.0; cport elena docs 8084:8080; httpok http://localhost:8084/ docs build page
+EXPLANATION: Rootless containers belong to the user that runs podman: log in as that user (ssh elena@localhost), not as root — root's images and containers are a separate store. podman build -t NAME:TAG DIR reads DIR/Containerfile; an unqualified name is stored as localhost/NAME:TAG. Rootless users cannot publish host ports below 1024.
+HINT: dnf install container-tools; ssh elena@localhost; podman build -t docs:1.0 ~/build; podman run -d --name docs -p 8084:8080 localhost/docs:1.0.
+LEVEL: med
+TIME: 12
+
+Question X of Y
+Manage containers. As the user elena (password redhat) run a rootless container named portal from the image registry.access.redhat.com/ubi9/httpd-24. Publish host port 8090 to container port 8080 and mount the host directory /home/elena/html at /var/www/html so that SELinux allows the container to use it. Configure it as the systemd user service container-portal.service (podman generate systemd --new), and make sure it starts at boot even when elena is not logged in.
+SETUP: dnf config-manager --add-repo http://repo.example.com/AppStream
+useradd elena
+echo redhat | passwd --stdin elena
+mkdir -p /home/elena/html
+echo 'elena portal' > /home/elena/html/index.html
+chown -R elena:elena /home/elena/html
+SOLUTION: dnf install -y container-tools
+ssh elena@localhost
+podman run -d --name portal -p 8090:8080 -v /home/elena/html:/var/www/html:Z registry.access.redhat.com/ubi9/httpd-24
+podman ps
+mkdir -p ~/.config/systemd/user
+cd ~/.config/systemd/user
+podman generate systemd --name portal --new --files
+podman rm -f portal
+systemctl --user daemon-reload
+systemctl --user enable --now container-portal.service
+systemctl --user status container-portal.service
+loginctl enable-linger elena
+podman ps
+exit
+curl http://localhost:8090/
+CHECK: container elena portal registry.access.redhat.com/ubi9/httpd-24; cport elena portal 8090:8080; cvolume elena portal /home/elena/html:/var/www/html; secontext /home/elena/html container_file_t; userunit elena container-portal.service; linger elena; httpok http://localhost:8090/ elena portal
+EXPLANATION: podman generate systemd --name NAME --new --files writes container-NAME.service, which creates a fresh container on every start (podman reports it as deprecated in favour of Quadlet, but it is still the RHEL 9 exam method). Log in with ssh elena@localhost: after su/sudo there is no user session bus, and systemctl --user fails with "$DBUS_SESSION_BUS_ADDRESS and $XDG_RUNTIME_DIR not defined". The :Z volume option relabels the host directory container_file_t. loginctl enable-linger keeps the user's systemd running after logout and starts its services at boot.
+HINT: ssh elena@localhost; podman run ... -v DIR:CDIR:Z; then podman generate systemd --name NAME --new --files in ~/.config/systemd/user, systemctl --user daemon-reload, enable --now; finally loginctl enable-linger elena.
+LEVEL: hard
+TIME: 18

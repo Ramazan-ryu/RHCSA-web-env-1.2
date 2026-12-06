@@ -21,18 +21,31 @@ HINT: tar czf creates a gzip archive; name the file last argument first.
 LEVEL: easy
 TIME: 5
 
-Question 3 of 24
-Essential tools. Create the directory /srv/project owned by group project with mode 2770 (setgid).
-SETUP: groupadd project
-SOLUTION: mkdir -p /srv/project
-chown root:project /srv/project
-chmod 2770 /srv/project
-ls -ld /srv/project
-CHECK: dir /srv/project; owner /srv/project root:project; perm /srv/project 2770
-EXPLANATION: The leading 2 is the setgid bit: new files inherit the directory group.
-HINT: chmod 2770 sets rwxrws---; the leading 2 is setgid. Set the group owner with chown root:GROUP.
-LEVEL: easy
-TIME: 5
+Question X of Y
+Deploy, configure, and maintain systems. The script /usr/local/bin/cleanup.sh already exists. Schedule it with systemd instead of cron: create cleanup.service (Type=oneshot) that runs the script and cleanup.timer with OnCalendar=*:0/15 so that it runs every 15 minutes. The timer must be active now and after a reboot.
+SETUP: echo '#!/bin/bash' > /usr/local/bin/cleanup.sh
+echo 'echo "cleanup ran" >> /var/log/cleanup.log' >> /usr/local/bin/cleanup.sh
+chmod 755 /usr/local/bin/cleanup.sh
+SOLUTION: # Template to copy from: systemctl cat logrotate.timer   (man systemd.timer, man systemd.time)
+echo "[Unit]" > /etc/systemd/system/cleanup.service
+echo "Description=Cleanup job" >> /etc/systemd/system/cleanup.service
+echo "[Service]" >> /etc/systemd/system/cleanup.service
+echo "Type=oneshot" >> /etc/systemd/system/cleanup.service
+echo "ExecStart=/usr/local/bin/cleanup.sh" >> /etc/systemd/system/cleanup.service
+echo "[Unit]" > /etc/systemd/system/cleanup.timer
+echo "Description=Cleanup timer" >> /etc/systemd/system/cleanup.timer
+echo "[Timer]" >> /etc/systemd/system/cleanup.timer
+echo "OnCalendar=*:0/15" >> /etc/systemd/system/cleanup.timer
+echo "[Install]" >> /etc/systemd/system/cleanup.timer
+echo "WantedBy=timers.target" >> /etc/systemd/system/cleanup.timer
+systemctl daemon-reload
+systemctl enable --now cleanup.timer
+systemctl list-timers
+CHECK: contains /etc/systemd/system/cleanup.service ExecStart=/usr/local/bin/cleanup.sh; contains /etc/systemd/system/cleanup.timer OnCalendar=*:0/15; enabled cleanup.timer; active cleanup.timer
+EXPLANATION: The .timer activates the .service with the same name. OnCalendar= is a wall-clock schedule (systemd-analyze calendar "EXPR" shows the next runs); OnBootSec= + OnUnitActiveSec= give "after boot, then every N". Enable the TIMER (it needs [Install] WantedBy=timers.target), not the service.
+HINT: Write NAME.service (Type=oneshot, ExecStart=SCRIPT) and NAME.timer ([Timer] schedule, [Install] WantedBy=timers.target); daemon-reload; systemctl enable --now NAME.timer.
+LEVEL: med
+TIME: 10
 
 Question 4 of 24
 Manage software. Configure access to the repository at http://content.example.com/BaseOS and install the mariadb-server package from it.

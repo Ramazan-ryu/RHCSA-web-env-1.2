@@ -21,18 +21,32 @@ HINT: tar czf creates a gzip archive; name the file last argument first.
 LEVEL: easy
 TIME: 5
 
-Question 3 of 24
-Essential tools. Create the directory /srv/ops owned by group ops with mode 2770 (setgid).
-SETUP: groupadd ops
-SOLUTION: mkdir -p /srv/ops
-chown root:ops /srv/ops
-chmod 2770 /srv/ops
-ls -ld /srv/ops
-CHECK: dir /srv/ops; owner /srv/ops root:ops; perm /srv/ops 2770
-EXPLANATION: The leading 2 is the setgid bit: new files inherit the directory group.
-HINT: chmod 2770 sets rwxrws---; the leading 2 is setgid. Set the group owner with chown root:GROUP.
-LEVEL: easy
-TIME: 5
+Question X of Y
+Deploy, configure, and maintain systems. The script /usr/local/bin/report.sh already exists. Schedule it with systemd instead of cron: create report.service (Type=oneshot) that runs the script and report.timer with OnCalendar=*-*-* 02:30:00 and Persistent=true so that it runs every day at 02:30 and catches up on a run missed while the machine was off. The timer must be active now and after a reboot.
+SETUP: echo '#!/bin/bash' > /usr/local/bin/report.sh
+echo 'echo "report ran" >> /var/log/report.log' >> /usr/local/bin/report.sh
+chmod 755 /usr/local/bin/report.sh
+SOLUTION: # Template to copy from: systemctl cat logrotate.timer   (man systemd.timer, man systemd.time)
+echo "[Unit]" > /etc/systemd/system/report.service
+echo "Description=Report job" >> /etc/systemd/system/report.service
+echo "[Service]" >> /etc/systemd/system/report.service
+echo "Type=oneshot" >> /etc/systemd/system/report.service
+echo "ExecStart=/usr/local/bin/report.sh" >> /etc/systemd/system/report.service
+echo "[Unit]" > /etc/systemd/system/report.timer
+echo "Description=Report timer" >> /etc/systemd/system/report.timer
+echo "[Timer]" >> /etc/systemd/system/report.timer
+echo "OnCalendar=*-*-* 02:30:00" >> /etc/systemd/system/report.timer
+echo "Persistent=true" >> /etc/systemd/system/report.timer
+echo "[Install]" >> /etc/systemd/system/report.timer
+echo "WantedBy=timers.target" >> /etc/systemd/system/report.timer
+systemctl daemon-reload
+systemctl enable --now report.timer
+systemctl list-timers
+CHECK: contains /etc/systemd/system/report.service ExecStart=/usr/local/bin/report.sh; contains /etc/systemd/system/report.timer OnCalendar=*-*-* 02:30:00; contains /etc/systemd/system/report.timer Persistent=true; enabled report.timer; active report.timer
+EXPLANATION: The .timer activates the .service with the same name. OnCalendar= is a wall-clock schedule (systemd-analyze calendar "EXPR" shows the next runs); OnBootSec= + OnUnitActiveSec= give "after boot, then every N". Enable the TIMER (it needs [Install] WantedBy=timers.target), not the service.
+HINT: Write NAME.service (Type=oneshot, ExecStart=SCRIPT) and NAME.timer ([Timer] schedule, [Install] WantedBy=timers.target); daemon-reload; systemctl enable --now NAME.timer.
+LEVEL: med
+TIME: 10
 
 Question 4 of 24
 Manage software. Configure access to the repository at http://dl.example.org/AppStream and install the tmux package from it.

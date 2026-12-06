@@ -1,4 +1,4 @@
-Question 1 of 24
+Question 1 of 25
 Essential tools. The file /root/src.txt has several lines. Save every line containing "warn", in order, to /root/match.txt.
 SETUP: echo "warn one" > /root/src.txt
 echo "other two" >> /root/src.txt
@@ -11,7 +11,7 @@ HINT: grep PATTERN FILE prints matching lines; redirect with > to the new file.
 LEVEL: easy
 TIME: 5
 
-Question 2 of 24
+Question 2 of 25
 Essential tools. Create the archive /root/backup.tar.bz2 of the directory /etc, compressed with bzip2.
 SOLUTION: tar cjf /root/backup.tar.bz2 /etc
 tar tjf /root/backup.tar.bz2
@@ -21,7 +21,7 @@ HINT: tar cjf creates a bzip2 archive; name the file last argument first.
 LEVEL: easy
 TIME: 5
 
-Question 3 of 24
+Question 3 of 25
 Essential tools. For /etc/hosts create a hard link /root/hosts.hard and a symbolic link /root/hosts.sym.
 SOLUTION: ln /etc/hosts /root/hosts.hard
 ln -s /etc/hosts /root/hosts.sym
@@ -32,7 +32,7 @@ HINT: ln makes a hard link; add -s for a symbolic link.
 LEVEL: easy
 TIME: 5
 
-Question 4 of 24
+Question 4 of 25
 Manage software. Configure access to the repository at http://mirror.example.net/AppStream and install the vsftpd package from it.
 SOLUTION: dnf config-manager --add-repo http://mirror.example.net/AppStream
 dnf install -y vsftpd
@@ -43,7 +43,7 @@ HINT: dnf config-manager --add-repo URL, then dnf install -y PKG.
 LEVEL: med
 TIME: 7
 
-Question 5 of 24
+Question 5 of 25
 Manage software. Add the Flathub Flatpak remote and install the app org.gnome.Calculator from it.
 SOLUTION: flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
 flatpak install -y flathub org.gnome.Calculator
@@ -54,7 +54,7 @@ HINT: flatpak remote-add to register Flathub, then flatpak install -y flathub AP
 LEVEL: med
 TIME: 7
 
-Question 6 of 24
+Question 6 of 25
 Shell scripts. Write /root/testarg.sh that takes one argument ($1) and, using if/test, prints "<arg> exists" if it is a regular file, else "<arg> not found". Make it executable.
 SOLUTION: echo '#!/bin/bash' > /root/testarg.sh
 echo 'if [ -f "$1" ]; then' >> /root/testarg.sh
@@ -69,7 +69,7 @@ HINT: Use if [ -f "$1" ]; then ... else ... fi, and chmod +x the file.
 LEVEL: med
 TIME: 9
 
-Question 7 of 24
+Question 7 of 25
 Shell scripts. Write /root/printargs.sh that loops over all command-line arguments with a for loop and prints "Arg: <value>" for each. Make it executable.
 SOLUTION: echo '#!/bin/bash' > /root/printargs.sh
 echo 'for a in "$@"; do' >> /root/printargs.sh
@@ -82,7 +82,7 @@ HINT: for a in "$@"; do echo "Arg: $a"; done.
 LEVEL: med
 TIME: 9
 
-Question 8 of 24
+Question 8 of 25
 Operate running systems. Set the system's default boot target to the multi-user target.
 SOLUTION: systemctl set-default multi-user.target
 systemctl get-default
@@ -92,7 +92,7 @@ HINT: systemctl set-default TARGET.target.
 LEVEL: med
 TIME: 6
 
-Question 9 of 24
+Question 9 of 25
 Operate running systems. Start and enable the firewalld service so it also starts at boot, then confirm it is active.
 SOLUTION: systemctl enable --now firewalld
 systemctl status firewalld
@@ -102,7 +102,7 @@ HINT: systemctl enable --now SERVICE enables at boot and starts it immediately.
 LEVEL: med
 TIME: 6
 
-Question 10 of 24
+Question 10 of 25
 Configure local storage. Add a swap area of about 512 MiB on /dev/vdb, activated automatically at boot, without destroying existing data.
 SOLUTION: parted -s /dev/vdb mklabel gpt
 parted -s /dev/vdb mkpart primary 1MiB 513MiB
@@ -115,7 +115,7 @@ HINT: parted a partition, mkswap it, add an fstab swap line, then swapon -a.
 LEVEL: hard
 TIME: 14
 
-Question 11 of 24
+Question 11 of 25
 Configure local storage. On /dev/vdc create a partition, a physical volume, the volume group vgsys, and a 500 MiB logical volume lvsys formatted ext4.
 SOLUTION: parted -s /dev/vdc mklabel gpt
 parted -s /dev/vdc mkpart primary 1MiB 1GiB
@@ -129,7 +129,7 @@ HINT: Build the stack in order: parted -> pvcreate -> vgcreate -> lvcreate -L 50
 LEVEL: hard
 TIME: 13
 
-Question 12 of 24
+Question 12 of 25
 Configure local storage. The volume group vgsys already exists on /dev/vdc1. Non-destructively add a PV from /dev/vdb and extend vgsys onto it.
 SETUP: parted -s /dev/vdc mklabel gpt
 parted -s /dev/vdc mkpart primary 1MiB 1GiB
@@ -145,7 +145,7 @@ HINT: Make a new partition + pvcreate on the second disk, then vgextend VG /dev/
 LEVEL: hard
 TIME: 13
 
-Question 13 of 24
+Question 13 of 25
 Create and configure file systems. Create a 500 MiB logical volume lvsrv in VG vgsrv on /dev/vdb, format it xfs, and mount it at /mnt/srv persistently (by UUID or LABEL is fine).
 SOLUTION: parted -s /dev/vdb mklabel gpt
 parted -s /dev/vdb mkpart primary 1MiB 1GiB
@@ -162,7 +162,7 @@ HINT: After mkfs, add an /etc/fstab line (device/UUID/LABEL, mountpoint, fstype,
 LEVEL: hard
 TIME: 13
 
-Question 14 of 24
+Question 14 of 25
 Create and configure file systems. The xfs logical volume lvx (VG vgext) is mounted at /mnt/grow and is 300 MiB. Extend the LV and its filesystem by 300 MiB without unmounting or losing data.
 SETUP: parted -s /dev/vdc mklabel gpt
 parted -s /dev/vdc mkpart primary 1MiB 2GiB
@@ -181,7 +181,7 @@ HINT: lvextend -r -L +SIZE /dev/VG/LV grows the volume and the mounted xfs toget
 LEVEL: hard
 TIME: 13
 
-Question 15 of 24
+Question 15 of 25
 Deploy, configure, and maintain systems. Schedule a cron job for user john that runs "tar czf /root/etc.tgz /etc" on the schedule 0 9 * * 1-4.
 SETUP: useradd john
 SOLUTION: crontab -e -u john
@@ -193,7 +193,7 @@ HINT: crontab -e -u USER, then a line "min hour dom mon dow COMMAND".
 LEVEL: med
 TIME: 8
 
-Question 16 of 24
+Question 16 of 25
 Deploy, configure, and maintain systems. As root, schedule a one-time at job that writes "done" into /tmp/done.log at 00:30.
 SOLUTION: echo 'echo "done" > /tmp/done.log' | at 00:30
 atq
@@ -203,7 +203,7 @@ HINT: echo 'COMMAND' | at HH:MM schedules a one-time job; check with atq.
 LEVEL: med
 TIME: 8
 
-Question 17 of 24
+Question 17 of 25
 Deploy, configure, and maintain systems. Configure the system as a chrony time client of classroom.example.com and make chronyd running and enabled at boot.
 SETUP: echo "pool 2.pool.ntp.org iburst" > /etc/chrony.conf
 SOLUTION: echo "server classroom.example.com iburst" >> /etc/chrony.conf
@@ -215,7 +215,7 @@ HINT: Add a "server HOST iburst" line to /etc/chrony.conf and enable --now chron
 LEVEL: med
 TIME: 8
 
-Question 18 of 24
+Question 18 of 25
 Manage basic networking. Set the hostname to node1.lab.example.com and give connection "System eth0" the static IPv4 10.0.0.50/24, gateway 10.0.0.1, DNS 10.0.0.53.
 SOLUTION: hostnamectl set-hostname node1.lab.example.com
 nmcli con mod "System eth0" ipv4.method manual ipv4.addresses 10.0.0.50/24 ipv4.gateway 10.0.0.1 ipv4.dns 10.0.0.53
@@ -226,7 +226,7 @@ HINT: hostnamectl set-hostname NAME; nmcli con mod "System eth0" ipv4.method man
 LEVEL: med
 TIME: 8
 
-Question 19 of 24
+Question 19 of 25
 Manage basic networking. Open TCP port 443/tcp permanently in the default firewall zone and reload firewalld.
 SOLUTION: firewall-cmd --permanent --add-port=443/tcp
 firewall-cmd --reload
@@ -237,7 +237,7 @@ HINT: firewall-cmd --permanent --add-port=PORT/tcp, then firewall-cmd --reload.
 LEVEL: med
 TIME: 8
 
-Question 20 of 24
+Question 20 of 25
 Manage users and groups. Create user victor with UID 4100, login shell /sbin/nologin, and password Rh10exam!.
 SOLUTION: useradd -u 4100 -s /sbin/nologin victor
 echo 'Rh10exam!' | passwd --stdin victor
@@ -247,7 +247,7 @@ HINT: useradd -u UID -s SHELL NAME, then echo PASS | passwd --stdin NAME.
 LEVEL: easy
 TIME: 6
 
-Question 21 of 24
+Question 21 of 25
 Manage users and groups. Create group devteam and add users ivan and olga to it as a supplementary group.
 SETUP: useradd ivan
 useradd olga
@@ -260,7 +260,7 @@ HINT: groupadd NAME; usermod -aG NAME USER for each member (keep -a!).
 LEVEL: easy
 TIME: 6
 
-Question 22 of 24
+Question 22 of 25
 Manage users and groups. User kris already exists. Set the maximum password age so it must change every 90 days.
 SETUP: useradd kris
 echo redhat | passwd --stdin kris
@@ -272,7 +272,7 @@ HINT: chage -M DAYS USER sets the maximum password age.
 LEVEL: easy
 TIME: 6
 
-Question 23 of 24
+Question 23 of 25
 Manage security. Put SELinux into enforcing mode and turn the boolean httpd_enable_homedirs on persistently.
 SETUP: setenforce 0
 SOLUTION: setenforce 1
@@ -285,7 +285,7 @@ HINT: setenforce 1 for enforcing; setsebool -P BOOLEAN on makes the boolean pers
 LEVEL: med
 TIME: 8
 
-Question 24 of 24
+Question 24 of 25
 Manage security. Grant group wheel2 full sudo rights via /etc/sudoers.d/wheel2, mode 440.
 SETUP: groupadd wheel2
 SOLUTION: # With visudo: visudo -f /etc/sudoers.d/wheel2  and add:  %wheel2 ALL=(ALL) ALL   (visudo checks the syntax and creates the file with mode 440)
@@ -296,3 +296,29 @@ EXPLANATION: A drop-in in /etc/sudoers.d keeps changes modular; %group denotes a
 HINT: Write "%GROUP ALL=(ALL) ALL" into /etc/sudoers.d/GROUP and chmod 440 it.
 LEVEL: med
 TIME: 8
+
+Question X of Y
+Deploy, configure, and maintain systems. The script /usr/local/bin/sync.sh already exists. Schedule it with systemd instead of cron: create sync.service (Type=oneshot) that runs the script and sync.timer with OnCalendar=hourly so that it runs once every hour. The timer must be active now and after a reboot.
+SETUP: echo '#!/bin/bash' > /usr/local/bin/sync.sh
+echo 'echo "sync ran" >> /var/log/sync.log' >> /usr/local/bin/sync.sh
+chmod 755 /usr/local/bin/sync.sh
+SOLUTION: # Template to copy from: systemctl cat logrotate.timer   (man systemd.timer, man systemd.time)
+echo "[Unit]" > /etc/systemd/system/sync.service
+echo "Description=Sync job" >> /etc/systemd/system/sync.service
+echo "[Service]" >> /etc/systemd/system/sync.service
+echo "Type=oneshot" >> /etc/systemd/system/sync.service
+echo "ExecStart=/usr/local/bin/sync.sh" >> /etc/systemd/system/sync.service
+echo "[Unit]" > /etc/systemd/system/sync.timer
+echo "Description=Sync timer" >> /etc/systemd/system/sync.timer
+echo "[Timer]" >> /etc/systemd/system/sync.timer
+echo "OnCalendar=hourly" >> /etc/systemd/system/sync.timer
+echo "[Install]" >> /etc/systemd/system/sync.timer
+echo "WantedBy=timers.target" >> /etc/systemd/system/sync.timer
+systemctl daemon-reload
+systemctl enable --now sync.timer
+systemctl list-timers
+CHECK: contains /etc/systemd/system/sync.service ExecStart=/usr/local/bin/sync.sh; contains /etc/systemd/system/sync.timer OnCalendar=hourly; enabled sync.timer; active sync.timer
+EXPLANATION: The .timer activates the .service with the same name. OnCalendar= is a wall-clock schedule (systemd-analyze calendar "EXPR" shows the next runs); OnBootSec= + OnUnitActiveSec= give "after boot, then every N". Enable the TIMER (it needs [Install] WantedBy=timers.target), not the service.
+HINT: Write NAME.service (Type=oneshot, ExecStart=SCRIPT) and NAME.timer ([Timer] schedule, [Install] WantedBy=timers.target); daemon-reload; systemctl enable --now NAME.timer.
+LEVEL: med
+TIME: 10

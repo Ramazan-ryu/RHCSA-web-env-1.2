@@ -21,18 +21,25 @@ HINT: tar czf creates a gzip archive; name the file last argument first.
 LEVEL: easy
 TIME: 5
 
-Question 3 of 24
-Essential tools. Create the directory /srv/shared owned by group shared with mode 2770 (setgid).
-SETUP: groupadd shared
-SOLUTION: mkdir -p /srv/shared
-chown root:shared /srv/shared
-chmod 2770 /srv/shared
-ls -ld /srv/shared
-CHECK: dir /srv/shared; owner /srv/shared root:shared; perm /srv/shared 2770
-EXPLANATION: The leading 2 is the setgid bit: new files inherit the directory group.
-HINT: chmod 2770 sets rwxrws---; the leading 2 is setgid. Set the group owner with chown root:GROUP.
-LEVEL: easy
-TIME: 5
+Question X of Y
+Create and configure file systems. Members of the group reports must be able to create and edit files in /data/reports, but user rita (a member) gets "Permission denied" when she runs touch /data/reports/q1.txt. Diagnose and correct the problem: the directory must stay owned by root, other users must have no access, and rita must then be able to create the file.
+SETUP: groupadd reports
+useradd -G reports rita
+mkdir -p /data/reports
+chown root:root /data/reports
+chmod 750 /data/reports
+SOLUTION: su - rita -c "touch /data/reports/q1.txt"
+ls -ld /data/reports
+id rita
+chgrp reports /data/reports
+chmod 770 /data/reports
+su - rita -c "touch /data/reports/q1.txt"
+ls -l /data/reports
+CHECK: owner /data/reports root:reports; perm /data/reports 770; file /data/reports/q1.txt; owner /data/reports/q1.txt rita
+EXPLANATION: Creating a file needs write+execute on the directory for the class that applies to the user. The directory belonged to group root with mode 750, so rita (other) had no access. Giving the directory group reports with rwx for the group fixes it without opening it to everyone.
+HINT: ls -ld shows owner, group and mode; id USER shows the groups. Fix the group with chgrp and the mode with chmod 770.
+LEVEL: med
+TIME: 8
 
 Question 4 of 24
 Manage software. Configure access to the repository at http://repo.example.com/BaseOS and install the httpd package from it.

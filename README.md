@@ -21,7 +21,7 @@ Load your own questions, solve them in a Red Hat terminal emulator, and the trai
 
 | | |
 |---|---|
-| 🎯 **Exam practice** | Pick **RHCSA 9** or **RHCSA 10**, then a variant (**A–E**, and **F** for RHCSA 10 — a real-world mock exam; or Random, which avoids the last one you did). Study mode (hints and solutions) or exam mode (an adjustable countdown; hints/solutions hidden until you finish). A results screen shows a learning score and which objectives to review. Attempts resume after a reload |
+| 🎯 **Exam practice** | Pick **RHCSA 9** or **RHCSA 10**, then a variant (**A–E**, and **F** for RHCSA 10 — a real-world mock exam; or Random, which avoids the last one you did). Study mode (hints and solutions) or exam mode (an adjustable countdown; hints/solutions hidden until you finish). A results screen shows a learning score and which objectives to review. Attempts resume after a reload. The two tracks really differ: RHCSA 9 adds **containers (rootless podman + systemd)**, **MBR partitions** and **SELinux troubleshooting**; RHCSA 10 has **Flatpak** and **systemd timers** (see the comparison below) |
 | 💻 **Terminal in the browser** | A Bash-like shell over a virtual RHEL 10 filesystem: pipes `\|`, redirects `>` `>>` `2>`, `&&` `\|\|` `;`, globs `*`, variables `$HOME` `$?`, history ↑/↓, context-aware **Tab** completion (Tab Tab — list of options; on phones — Tab ↑ ↓ buttons) |
 | ✅ **Auto-grading** | After you solve a task, press "Check": the trainer inspects the *system state* (users, permissions, ACLs, cron, disks, LVM, swap, mounts, SELinux, services, firewall, etc.), not the commands you typed |
 | 💡 **Error feedback** | When a check fails you get a specific hint under each ✗ ("group exists, but the setgid bit is missing", "LV is 190M, expected 280–320M — did you forget `-r`?"); risky steps raise an "are you sure?" warning; actions are logged — `journalctl`, `tail /var/log/messages` |
@@ -31,7 +31,7 @@ Load your own questions, solve them in a Red Hat terminal emulator, and the trai
 | 🔁 **Clean environment** | Every task gets its own fresh system (disks `vda`/`vdb`/`vdc`, VG `rhel`); `SETUP:` can pre-create the users, files and partitions a task needs |
 | 📊 **Progress** | Modes "in order", "shuffled", "new only", "mistakes only". Progress is stored in `localStorage` |
 | 💾 **Per-question save** | Every terminal task keeps its own system and terminal: move to another question and back, or reload the page, and your work is still there. Saving is automatic (after each command and when you leave a task); the **💾 Save** button saves immediately and shows "Saved ✓ HH:MM". **Start over** / **Reset environment** clears the saved work for that task |
-| 📖 **Exam-like help** | `man`, `man -k`, `apropos`, `<cmd> --help`, `help`; file-format pages too: `man systemd.service`, `man systemd.timer`, `man systemd.unit`, `man systemd.time`, `man pwquality.conf`, `man login.defs`, `man sudoers`, `man logger`, `man logrotate` |
+| 📖 **Exam-like help** | `man`, `man -k`, `apropos`, `<cmd> --help`, `help`; file-format pages too: `man systemd.service`, `man systemd.timer`, `man systemd.unit`, `man systemd.time`, `man pwquality.conf`, `man login.defs`, `man sudoers`, `man logger`, `man logrotate`; containers and SELinux troubleshooting: `man podman`, `man podman-run`, `man podman-build`, `man Containerfile`, `man podman-generate-systemd`, `man podman-systemd.unit`, `man skopeo`, `man loginctl`, `man ausearch`, `man sealert`, `man curl` |
 | 🌗 **Light and dark theme** | Follows the system theme |
 
 <details>
@@ -58,7 +58,8 @@ The start screen offers two tracks and a set of session settings:
 
 1. **Choose a version** — **RHCSA 9** or **RHCSA 10** (two cards).
 2. **Choose a variant** — **A, B, C, D or E** (RHCSA 10 also has **F**), or **Random**. Each
-   version has **5 full variants of 24 tasks**, balanced across all ten objective groups; they
+   version has **5 full variants** — **27 tasks** each for RHCSA 9, **24–25 tasks** each for
+   RHCSA 10 — balanced across the objective groups of that version; they
    differ in the actual tasks and wording, not just order. RHCSA 10 additionally includes
    **variant F**, a real-world mock exam of 21 tasks. Random avoids the variant you did last.
 3. **Settings:**
@@ -83,11 +84,29 @@ screen shows a per-objective breakdown and the topics worth reviewing.
 > Red Hat's [official EX200 objectives page](https://www.redhat.com/training/courses/ex200/examobjective),
 > which currently describes **one exam, based on RHEL 10** (ten objective groups; Flatpak is a
 > RHEL-10 item; there is no "containers" group). Red Hat no longer publishes a separate RHEL 9
-> objectives page, so the **"RHCSA 9" track here is this trainer's own organizing choice** for
-> people still on RHEL 9: the same shared objectives, minus the RHEL-10-only items (Flatpak, the
-> systemd-timer emphasis). Verify the current objectives on Red Hat's page before relying on any
+> objectives page, so the **"RHCSA 9" track follows the previous RHEL 9 objectives as published
+> by third parties** (not an official current Red Hat list): the shared objectives plus
+> containers (rootless podman, systemd user services), MBR partitions and diagnosing SELinux
+> policy violations, minus the RHEL-10-only items (Flatpak, the systemd-timer emphasis). Verify the current objectives on Red Hat's page before relying on any
 > version split. The timer default and the widely-reported ~3-hour length are **not** official
 > figures published as objectives.
+
+### RHCSA 9 vs RHCSA 10 in this trainer
+
+The start screen has the same table (in all five languages).
+
+| Topic | RHCSA 9 | RHCSA 10 |
+|---|---|---|
+| Containers: `podman`, images, rootless, `systemctl --user`, `loginctl enable-linger` | ✔ 2 tasks per variant (build an image from a Containerfile; a rootless service container — `podman generate systemd --new`, or a Quadlet `.container` file in variant E) | — not an objective |
+| Flatpak (remotes and apps) | — | ✔ |
+| Partitions | ✔ MBR (`msdos`) and GPT — the swap task uses an MBR disk | GPT |
+| Troubleshooting SELinux denials (`/var/log/audit/audit.log`, `ausearch`, `sealert`) | ✔ 1 task per variant (httpd on a non-standard port, or a mislabelled web page) | contexts, ports and booleans |
+| systemd timers | cron and at | ✔ timers + cron and at |
+| set-GID directories for collaboration | ✔ | — (replaced by a permission-diagnosis task) |
+| Tasks per variant | 27 | 24–25 (F: 21) |
+
+The RHCSA 10 column follows Red Hat's official objectives page; the RHCSA 9 column follows the
+previous (RHEL 9) objectives as published by third parties — see the note above.
 
 ## 🛠 What the emulator can do
 
@@ -108,10 +127,13 @@ screen shows a per-objective breakdown and the topics worth reviewing.
 | Users switching and sudo | `su` / `su - USER` / `exit` (a non-root user is asked for the target user's password), `sudo` (honours `/etc/sudoers` and `/etc/sudoers.d`, skipping drop-ins with a `.` in the name), `sudo -i`, `sudo -l`, `runuser`, `visudo` / `visudo -f FILE` (refuses to save a syntax error; new drop-ins get mode 0440), `visudo -c`, `sudoedit` (editor window). Non-root users get "Permission denied" for admin commands |
 | Flatpak | `flatpak remote-add [--user] [--if-not-exists]`, `remotes`, `remote-delete`, `install [--user] [-y]`, `list`, `uninstall`, `search`, `info` — with an offline catalog of common apps (Flatseal, GNOME apps, Firefox, GIMP, VLC, …) |
 | Journal | `journalctl -u/-xe/-b/-p`, `tail /var/log/messages` — shows which service failed to start or which mount failed |
+| Containers (RHCSA 9) | `dnf install container-tools`, then per user (rootless, each user has their own store): `podman search / pull / images / run [-d --name -p -v DIR:CDIR:Z -e --rm --replace] / ps [-a] / logs / exec / stop / start / rm / rmi / tag / inspect --format / port / build -t` (a real `Containerfile` parser: `FROM RUN COPY ENV EXPOSE USER WORKDIR CMD`), `podman login` (the lab registry `registry.lab.example.com` needs `admin` / `redhat321`), `podman generate systemd --name --new --files`, `skopeo inspect / list-tags / copy`. Realistic errors: rootless ports < 1024, port already in use, missing volume directory, name in use, image needs login, a database image without its required `-e` variables (`podman logs` explains) |
+| systemd user services | `ssh USER@localhost` (password prompt; a real login session), `systemctl --user daemon-reload / enable --now / start / status / is-enabled / cat`, user units in `~/.config/systemd/user`, **Quadlet** `~/.config/containers/systemd/NAME.container` → generated `NAME.service`, `loginctl enable-linger / show-user / list-users`. After `su -` the user bus is missing and `systemctl --user` fails exactly like on RHEL |
+| SELinux troubleshooting and web | `httpd` refuses to start on a port that is not `http_port_t` (AH00072 in `journalctl`), files with a wrong label get **403**: both write AVC records to `/var/log/audit/audit.log` and a setroubleshoot line to the journal; `ausearch -m AVC [-ts recent] [-c httpd]`, `sealert -a /var/log/audit/audit.log` / `sealert -l ID` with the `semanage port` / `restorecon` suggestions; `curl [-I -s -o -w -f]` against httpd or a published container port (a container volume without `:Z` is denied too) |
 | Misc | `hostnamectl set-hostname`, `nano` / `vim` (editor window), `history`, `clear` |
 
 > [!NOTE]
-> This is a **simulator**, not a virtual machine. Disks, partitions, LVM, swap, mounting and `/etc/fstab` are emulated, along with SELinux mode and booleans, sudo drop-ins, firewalld (permanent + runtime), cron/at, the system hostname, and a **basic static-IPv4 profile** via `nmcli con mod` (address / gateway / DNS / method) — those tasks are graded automatically. **Only partly or not** emulated: the full NetworkManager, IPv6, routing and `iptables`; kernel upgrade and GRUB; autofs, LDAP / NIS and the NFS **server** (exports); and SSH key auth (shown as **self-check** tasks). SELinux file contexts, port labels and Flatpak (system and `--user`) are emulated and graded automatically; the context policy covers the common RHCSA paths, not the full targeted policy. Containers are **not** in the current EX200 objectives, so there are none. Self-check tasks can be solved in the terminal, compared against the model solution, and marked "Solved / Wrong" by hand; practice the rest on a real VM (RHEL, Rocky Linux or AlmaLinux).
+> This is a **simulator**, not a virtual machine. Disks, partitions, LVM, swap, mounting and `/etc/fstab` are emulated, along with SELinux mode and booleans, sudo drop-ins, firewalld (permanent + runtime), cron/at, the system hostname, and a **basic static-IPv4 profile** via `nmcli con mod` (address / gateway / DNS / method) — those tasks are graded automatically. **Only partly or not** emulated: the full NetworkManager, IPv6, routing and `iptables`; kernel upgrade and GRUB; autofs, LDAP / NIS and the NFS **server** (exports); and SSH key auth (shown as **self-check** tasks). SELinux file contexts, port labels and Flatpak (system and `--user`) are emulated and graded automatically; the context policy covers the common RHCSA paths, not the full targeted policy. Containers are **not** in the current (RHEL 10) EX200 objectives; they are part of the RHCSA 9 track and emulated per user (rootless podman, images, Containerfile builds, systemd user units, Quadlet, linger) — not a real container runtime. Self-check tasks can be solved in the terminal, compared against the model solution, and marked "Solved / Wrong" by hand; practice the rest on a real VM (RHEL, Rocky Linux or AlmaLinux).
 
 ## 📝 Question format
 
@@ -155,6 +177,9 @@ Explanation: /etc/group — the list of groups and their members.
 | `selinux enforcing/permissive` · `sebool NAME on/off` · `target NAME` | SELinux, boot target |
 | `seport 89 http_port_t [tcp]` · `fcrule P TYPE` · `secontext P TYPE` | SELinux port label, persistent fcontext rule, applied file context |
 | `flatpakremote NAME [system\|user [U]]` · `noflatpakremote …` · `flatpakapp ID [system\|user [U]]` | Flatpak remotes and apps |
+| `cimage USER IMAGE[:TAG]` · `container USER NAME [IMAGE]` · `cport USER NAME HOST:CTR` · `cvolume USER NAME HOSTDIR:CTRDIR` · `cenv USER NAME KEY=VALUE` | a user's image; a running container (from that image), its published port, bind mount and environment |
+| `userunit USER UNIT` · `linger USER` | a systemd user unit is enabled (or generated by Quadlet with `[Install]`) and active; lingering is on |
+| `disklabel DISK msdos\|gpt` · `httpok URL [TEXT]` | the partition table type; the URL answers 200 (with TEXT) — through the simulated httpd / container web servers, SELinux included |
 | `sudoer andrea nopasswd` · `sudoer %group` | sudo rights from `/etc/sudoers` or any drop-in (any editing method) |
 | `conf /etc/login.defs UID_MIN 8500` · `conf /etc/security/pwquality.conf minlen 16` | a config value (spaces, tabs or `=`; commented lines and `FILE.d/*.conf` drop-ins handled) |
 | `hostname NAME` · `maxdays U N` · `expires U 2026-12-31` | misc |
@@ -173,8 +198,8 @@ JSON is supported too:
 |---|---|
 | [`questions/rhcsa-ex200-current.txt`](questions/rhcsa-ex200-current.txt) | **24 tasks on the current EX200 exam objectives** (RHEL 10), across every topic: tools, operating the system, local storage and LVM, filesystems, deployment, networking, users and groups, security. All auto-graded. **Loaded by default.** |
 | [`questions/rhcsa-exam-111.txt`](questions/rhcsa-exam-111.txt) | **A full bank of 111 tasks** with model solutions (from the hands-on exam). Auto-graded where the simulator supports it (31 tasks); the rest show the solution and are marked by hand. Loaded via "Load questions". |
-| **RHEL 9 group** — `rhcsa9-exam-`[`A`](questions/rhcsa9-exam-A.txt) [`B`](questions/rhcsa9-exam-B.txt) [`C`](questions/rhcsa9-exam-C.txt) [`D`](questions/rhcsa9-exam-D.txt) [`E`](questions/rhcsa9-exam-E.txt) | **5 full-exam variants of 24 tasks each** for RHEL 9 candidates. All 10 objectives, in objective order, with per-task difficulty/time/hint. No Flatpak. 24 auto-graded tasks per variant. **Built into the exam-practice mode** (also loadable as files). |
-| **RHEL 10 group** — `rhcsa10-exam-`[`A`](questions/rhcsa10-exam-A.txt) [`B`](questions/rhcsa10-exam-B.txt) [`C`](questions/rhcsa10-exam-C.txt) [`D`](questions/rhcsa10-exam-D.txt) [`E`](questions/rhcsa10-exam-E.txt) [`F`](questions/rhcsa10-exam-F.txt) | **Variants A–E: 5 full-exam variants of 24 tasks each** for RHEL 10 candidates — all 10 objectives, plus RHEL 10 tasks (Flatpak and, in variant A, a systemd timer); the two self-check tasks per variant are marked by hand, the other 22–23 auto-graded. **Variant F is a real-world mock exam of 21 tasks** (hostname/static IP, repos, ACLs, cron, web on a non-standard port, LVM, swap, autofs, systemd timer, sudo and more): **17 tasks auto-graded (58 checks), 4 self-check** (boot-time root-password reset, Flatpak, tuned, and the setuid-by-size `find`). **Built into the exam-practice mode.** |
+| **RHEL 9 group** — `rhcsa9-exam-`[`A`](questions/rhcsa9-exam-A.txt) [`B`](questions/rhcsa9-exam-B.txt) [`C`](questions/rhcsa9-exam-C.txt) [`D`](questions/rhcsa9-exam-D.txt) [`E`](questions/rhcsa9-exam-E.txt) | **5 full-exam variants of 27 tasks each** for RHEL 9 candidates. All 10 shared objectives in objective order plus the RHEL 9 items: a swap task on an **MBR** disk, an **SELinux troubleshooting** task (httpd on port 82 / 8999 / 85, or a mislabelled page) and **two container tasks** (build an image from a Containerfile; a rootless service container with systemd and linger — Quadlet in variant E). Per-task difficulty/time/hint. No Flatpak. All 27 auto-graded. **Built into the exam-practice mode** (also loadable as files). |
+| **RHEL 10 group** — `rhcsa10-exam-`[`A`](questions/rhcsa10-exam-A.txt) [`B`](questions/rhcsa10-exam-B.txt) [`C`](questions/rhcsa10-exam-C.txt) [`D`](questions/rhcsa10-exam-D.txt) [`E`](questions/rhcsa10-exam-E.txt) [`F`](questions/rhcsa10-exam-F.txt) | **Variants A–E: 5 full-exam variants of 24–25 tasks each** for RHEL 10 candidates — all 10 objectives, plus RHEL 10 tasks (Flatpak and a systemd timer in every variant; A has a permission-diagnosis task instead of set-GID); the two self-check tasks per variant are marked by hand, the other 22–23 auto-graded. **Variant F is a real-world mock exam of 21 tasks** (hostname/static IP, repos, ACLs, cron, web on a non-standard port, LVM, swap, autofs, systemd timer, sudo and more): **17 tasks auto-graded (58 checks), 4 self-check** (boot-time root-password reset, Flatpak, tuned, and the setuid-by-size `find`). **Built into the exam-practice mode.** |
 | [`questions/rhcsa-objectives-24.txt`](questions/rhcsa-objectives-24.txt) | **24 tasks, one to three per each of the 10 official RHCSA objective categories** (tools, software, scripts, operating the system, local storage, filesystems, deployment, networking, users/groups, security). 23 auto-graded, 1 (Flatpak) marked by hand. Loaded via "Load questions". |
 | [`questions/rhcsa10-mock.txt`](questions/rhcsa10-mock.txt) | **40 tasks from a recent RHCSA 10 mock exam** (networking/hostname, DNF repositories, SELinux port, users and groups, cron, chrony, grep/find, tar, umask, sudo, ACL, links, swap, LVM, at, systemd timer). 38 auto-graded, 2 marked by hand. Loaded via "Load questions". |
 | [`questions/rhcsa-sample-30.txt`](questions/rhcsa-sample-30.txt) | The earlier 30-task demo set. |
@@ -186,8 +211,8 @@ index.html                            ← the whole app: UI, shell emulator, par
                                          exam-practice mode, and the built-in exam banks
 questions/rhcsa-ex200-current.txt     ← default free-study set (24 tasks, current objectives)
 questions/rhcsa-exam-111.txt          ← full bank of 111 tasks
-questions/rhcsa9-exam-{A,B,C,D,E}.txt  ← RHEL 9 group: 5 variants of 24 tasks
-questions/rhcsa10-exam-{A,B,C,D,E}.txt ← RHEL 10 group: 5 variants of 24 tasks
+questions/rhcsa9-exam-{A,B,C,D,E}.txt  ← RHEL 9 group: 5 variants of 27 tasks
+questions/rhcsa10-exam-{A,B,C,D,E}.txt ← RHEL 10 group: 5 variants of 24–25 tasks
 questions/rhcsa10-exam-F.txt           ← RHEL 10 real-world mock exam (21 tasks)
 questions/rhcsa-objectives-24.txt     ← 24 tasks across the 10 RHCSA objective categories
 questions/rhcsa10-mock.txt            ← RHCSA 10 mock exam (40 tasks)

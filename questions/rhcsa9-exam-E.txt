@@ -1,4 +1,4 @@
-Question 1 of 24
+Question 1 of 27
 Essential tools. The file /root/src.txt has several lines. Save every line containing "debug", in order, to /root/match.txt.
 SETUP: echo "debug one" > /root/src.txt
 echo "other two" >> /root/src.txt
@@ -11,7 +11,7 @@ HINT: grep PATTERN FILE prints matching lines; redirect with > to the new file.
 LEVEL: easy
 TIME: 5
 
-Question 2 of 24
+Question 2 of 27
 Essential tools. Create the archive /root/backup.tar.gz of the directory /var/www, compressed with gzip.
 SOLUTION: tar czf /root/backup.tar.gz /var/www
 tar tzf /root/backup.tar.gz
@@ -21,7 +21,7 @@ HINT: tar czf creates a gzip archive; name the file last argument first.
 LEVEL: easy
 TIME: 5
 
-Question 3 of 24
+Question 3 of 27
 Essential tools. Create the directory /srv/ops owned by group ops with mode 2770 (setgid).
 SETUP: groupadd ops
 SOLUTION: mkdir -p /srv/ops
@@ -34,7 +34,7 @@ HINT: chmod 2770 sets rwxrws---; the leading 2 is setgid. Set the group owner wi
 LEVEL: easy
 TIME: 5
 
-Question 4 of 24
+Question 4 of 27
 Manage software. Configure access to the repository at http://dl.example.org/AppStream and install the tmux package from it.
 SOLUTION: dnf config-manager --add-repo http://dl.example.org/AppStream
 dnf install -y tmux
@@ -45,7 +45,7 @@ HINT: dnf config-manager --add-repo URL, then dnf install -y PKG.
 LEVEL: med
 TIME: 7
 
-Question 5 of 24
+Question 5 of 27
 Manage software. Install the vim-enhanced package (a repository is already configured in SETUP) and confirm it is installed.
 SETUP: dnf config-manager --add-repo http://dl.example.org/AppStream
 SOLUTION: dnf install -y vim-enhanced
@@ -56,7 +56,7 @@ HINT: dnf install -y PKG; verify with rpm -q PKG.
 LEVEL: med
 TIME: 7
 
-Question 6 of 24
+Question 6 of 27
 Shell scripts. Write /root/check2.sh that takes one argument ($1) and, using if/test, prints "<arg> exists" if it is a regular file, else "<arg> not found". Make it executable.
 SOLUTION: echo '#!/bin/bash' > /root/check2.sh
 echo 'if [ -f "$1" ]; then' >> /root/check2.sh
@@ -71,7 +71,7 @@ HINT: Use if [ -f "$1" ]; then ... else ... fi, and chmod +x the file.
 LEVEL: med
 TIME: 9
 
-Question 7 of 24
+Question 7 of 27
 Shell scripts. Write /root/listargs.sh that loops over all command-line arguments with a for loop and prints "Arg: <value>" for each. Make it executable.
 SOLUTION: echo '#!/bin/bash' > /root/listargs.sh
 echo 'for a in "$@"; do' >> /root/listargs.sh
@@ -84,7 +84,7 @@ HINT: for a in "$@"; do echo "Arg: $a"; done.
 LEVEL: med
 TIME: 9
 
-Question 8 of 24
+Question 8 of 27
 Operate running systems. Set the system's default boot target to the graphical target.
 SOLUTION: systemctl set-default graphical.target
 systemctl get-default
@@ -94,7 +94,7 @@ HINT: systemctl set-default TARGET.target.
 LEVEL: med
 TIME: 6
 
-Question 9 of 24
+Question 9 of 27
 Operate running systems. Start and enable the firewalld service so it also starts at boot, then confirm it is active.
 SOLUTION: systemctl enable --now firewalld
 systemctl status firewalld
@@ -104,20 +104,20 @@ HINT: systemctl enable --now SERVICE enables at boot and starts it immediately.
 LEVEL: med
 TIME: 6
 
-Question 10 of 24
-Configure local storage. Add a swap area of about 896 MiB on /dev/vdb, activated automatically at boot, without destroying existing data.
-SOLUTION: parted -s /dev/vdb mklabel gpt
-parted -s /dev/vdb mkpart primary 1MiB 897MiB
+Question 10 of 27
+Configure local storage. Add a swap area of about 896 MiB on /dev/vdb. /dev/vdb must use an MBR (msdos) partition table, and the swap must be activated automatically at boot.
+SOLUTION: parted -s /dev/vdb mklabel msdos
+parted -s /dev/vdb mkpart primary linux-swap 1MiB 897MiB
 mkswap /dev/vdb1
 echo "/dev/vdb1 none swap defaults 0 0" >> /etc/fstab
 swapon -a
-CHECK: swap 820
-EXPLANATION: mkswap formats the partition; the fstab swap line activates it at boot.
-HINT: parted a partition, mkswap it, add an fstab swap line, then swapon -a.
+CHECK: swap 820; disklabel vdb msdos
+EXPLANATION: mkswap formats the partition; the fstab swap line activates it at boot. An MBR (msdos) disk holds at most 4 primary partitions (use an extended partition with logical ones for more), and parted mkpart needs the type: primary.
+HINT: parted -s DISK mklabel msdos; parted -s DISK mkpart primary linux-swap 1MiB SIZE; mkswap; fstab swap line; swapon -a.
 LEVEL: hard
 TIME: 14
 
-Question 11 of 24
+Question 11 of 27
 Configure local storage. On /dev/vdb create a partition, a physical volume, the volume group vgdb, and a 500 MiB logical volume lvdb formatted xfs.
 SOLUTION: parted -s /dev/vdb mklabel gpt
 parted -s /dev/vdb mkpart primary 1MiB 1GiB
@@ -131,7 +131,7 @@ HINT: Build the stack in order: parted -> pvcreate -> vgcreate -> lvcreate -L 50
 LEVEL: hard
 TIME: 13
 
-Question 12 of 24
+Question 12 of 27
 Configure local storage. The volume group vgdb already exists on /dev/vdb1. Non-destructively add a PV from /dev/vdc and extend vgdb onto it.
 SETUP: parted -s /dev/vdb mklabel gpt
 parted -s /dev/vdb mkpart primary 1MiB 1GiB
@@ -147,7 +147,7 @@ HINT: Make a new partition + pvcreate on the second disk, then vgextend VG /dev/
 LEVEL: hard
 TIME: 13
 
-Question 13 of 24
+Question 13 of 27
 Create and configure file systems. Create a 550 MiB logical volume lvmnt in VG vgmnt on /dev/vdb, format it ext4, and mount it at /mnt/extra persistently (by UUID or LABEL is fine).
 SOLUTION: parted -s /dev/vdb mklabel gpt
 parted -s /dev/vdb mkpart primary 1MiB 1GiB
@@ -164,7 +164,7 @@ HINT: After mkfs, add an /etc/fstab line (device/UUID/LABEL, mountpoint, fstype,
 LEVEL: hard
 TIME: 13
 
-Question 14 of 24
+Question 14 of 27
 Create and configure file systems. The xfs logical volume biglv (VG vgbig) is mounted at /mnt/grow and is 260 MiB. Extend the LV and its filesystem by 240 MiB without unmounting or losing data.
 SETUP: parted -s /dev/vdc mklabel gpt
 parted -s /dev/vdc mkpart primary 1MiB 2GiB
@@ -183,7 +183,7 @@ HINT: lvextend -r -L +SIZE /dev/VG/LV grows the volume and the mounted xfs toget
 LEVEL: hard
 TIME: 13
 
-Question 15 of 24
+Question 15 of 27
 Deploy, configure, and maintain systems. Schedule a cron job for user marco that runs "logger "nightly"" on the schedule 5 0 1 * *.
 SETUP: useradd marco
 SOLUTION: crontab -e -u marco
@@ -195,7 +195,7 @@ HINT: crontab -e -u USER, then a line "min hour dom mon dow COMMAND".
 LEVEL: med
 TIME: 8
 
-Question 16 of 24
+Question 16 of 27
 Deploy, configure, and maintain systems. As root, schedule a one-time at job that writes "done" into /tmp/at3.log at 05:45.
 SOLUTION: echo 'echo "done" > /tmp/at3.log' | at 05:45
 atq
@@ -205,7 +205,7 @@ HINT: echo 'COMMAND' | at HH:MM schedules a one-time job; check with atq.
 LEVEL: med
 TIME: 8
 
-Question 17 of 24
+Question 17 of 27
 Deploy, configure, and maintain systems. Configure the system as a chrony time client of 10.0.0.10 and make chronyd running and enabled at boot.
 SETUP: echo "pool 2.pool.ntp.org iburst" > /etc/chrony.conf
 SOLUTION: echo "server 10.0.0.10 iburst" >> /etc/chrony.conf
@@ -217,7 +217,7 @@ HINT: Add a "server HOST iburst" line to /etc/chrony.conf and enable --now chron
 LEVEL: med
 TIME: 8
 
-Question 18 of 24
+Question 18 of 27
 Manage basic networking. Set the hostname to db1.lab.example.com and give connection "System eth0" the static IPv4 10.10.0.60/24, gateway 10.10.0.1, DNS 10.10.0.53.
 SOLUTION: hostnamectl set-hostname db1.lab.example.com
 nmcli con mod "System eth0" ipv4.method manual ipv4.addresses 10.10.0.60/24 ipv4.gateway 10.10.0.1 ipv4.dns 10.10.0.53
@@ -228,7 +228,7 @@ HINT: hostnamectl set-hostname NAME; nmcli con mod "System eth0" ipv4.method man
 LEVEL: med
 TIME: 8
 
-Question 19 of 24
+Question 19 of 27
 Manage basic networking. Open TCP port 3000/tcp permanently in the default firewall zone and reload firewalld.
 SOLUTION: firewall-cmd --permanent --add-port=3000/tcp
 firewall-cmd --reload
@@ -239,7 +239,7 @@ HINT: firewall-cmd --permanent --add-port=PORT/tcp, then firewall-cmd --reload.
 LEVEL: med
 TIME: 8
 
-Question 20 of 24
+Question 20 of 27
 Manage users and groups. Create user diana with UID 4800, login shell /sbin/nologin, and password RHexam#10.
 SOLUTION: useradd -u 4800 -s /sbin/nologin diana
 echo 'RHexam#10' | passwd --stdin diana
@@ -249,7 +249,7 @@ HINT: useradd -u UID -s SHELL NAME, then echo PASS | passwd --stdin NAME.
 LEVEL: easy
 TIME: 6
 
-Question 21 of 24
+Question 21 of 27
 Manage users and groups. Create group release and add users nick and vera to it as a supplementary group.
 SETUP: useradd nick
 useradd vera
@@ -262,7 +262,7 @@ HINT: groupadd NAME; usermod -aG NAME USER for each member (keep -a!).
 LEVEL: easy
 TIME: 6
 
-Question 22 of 24
+Question 22 of 27
 Manage users and groups. User clara already exists. Set the maximum password age so it must change every 30 days.
 SETUP: useradd clara
 echo redhat | passwd --stdin clara
@@ -274,7 +274,7 @@ HINT: chage -M DAYS USER sets the maximum password age.
 LEVEL: easy
 TIME: 6
 
-Question 23 of 24
+Question 23 of 27
 Manage security. Put SELinux into enforcing mode and turn the boolean samba_enable_home_dirs on persistently.
 SETUP: setenforce 0
 SOLUTION: setenforce 1
@@ -287,7 +287,7 @@ HINT: setenforce 1 for enforcing; setsebool -P BOOLEAN on makes the boolean pers
 LEVEL: med
 TIME: 8
 
-Question 24 of 24
+Question 24 of 27
 Manage security. Grant group deployers full sudo rights via /etc/sudoers.d/deployers, mode 440.
 SETUP: groupadd deployers
 SOLUTION: # With visudo: visudo -f /etc/sudoers.d/deployers  and add:  %deployers ALL=(ALL) ALL   (visudo checks the syntax and creates the file with mode 440)
@@ -298,3 +298,86 @@ EXPLANATION: A drop-in in /etc/sudoers.d keeps changes modular; %group denotes a
 HINT: Write "%GROUP ALL=(ALL) ALL" into /etc/sudoers.d/GROUP and chmod 440 it.
 LEVEL: med
 TIME: 8
+
+Question X of Y
+Manage security. The Apache web server (httpd, already installed) must serve /var/www/html on TCP port 85 and start at boot, but the service fails to start. Find the cause in the logs and fix it with SELinux left in enforcing mode, then allow port 85/tcp through the firewall permanently. http://localhost:85/ must show the existing page.
+SETUP: dnf config-manager --add-repo http://repo.example.com/AppStream
+dnf install -y httpd
+echo 'ServerRoot "/etc/httpd"' > /etc/httpd/conf/httpd.conf
+echo 'Listen 85' >> /etc/httpd/conf/httpd.conf
+echo 'DocumentRoot "/var/www/html"' >> /etc/httpd/conf/httpd.conf
+echo 'listen 85 ok' > /var/www/html/index.html
+restorecon -R /var/www/html
+SOLUTION: systemctl start httpd
+journalctl -u httpd
+ausearch -m AVC -ts recent
+sealert -a /var/log/audit/audit.log
+semanage port -a -t http_port_t -p tcp 85
+semanage port -l
+systemctl enable --now httpd
+firewall-cmd --permanent --add-port=85/tcp
+firewall-cmd --reload
+curl http://localhost:85/
+CHECK: selinux enforcing; seport 85 http_port_t; enabled httpd; active httpd; fw 85/tcp; httpok http://localhost:85/ listen 85 ok
+EXPLANATION: journalctl shows "(13)Permission denied: AH00072: make_sock: could not bind to address ...:85" and the audit log has an AVC "denied { name_bind } ... src=85". httpd_t may only bind ports labelled http_port_t (or http_cache_port_t); sealert suggests semanage port -a -t http_port_t -p tcp 85. Never "fix" it with setenforce 0. The firewall is a separate layer: open the port permanently and reload.
+HINT: systemctl status / journalctl -u httpd, then ausearch -m AVC or sealert -a /var/log/audit/audit.log; label the port with semanage port -a -t http_port_t -p tcp PORT.
+LEVEL: hard
+TIME: 12
+
+Question X of Y
+Manage containers. As the user farid (password redhat), install the container tools if needed and build a container image named inventory with tag 1.0 from the Containerfile already in /home/farid/build. Then, still as farid, run a detached container named inventory from that image that publishes host port 8085 to container port 8080. http://localhost:8085/ must show the page built into the image.
+SETUP: dnf config-manager --add-repo http://repo.example.com/AppStream
+useradd farid
+echo redhat | passwd --stdin farid
+mkdir -p /home/farid/build
+echo 'FROM registry.access.redhat.com/ubi9/nginx-122' > /home/farid/build/Containerfile
+echo 'COPY index.html /opt/app-root/src/index.html' >> /home/farid/build/Containerfile
+echo 'EXPOSE 8080' >> /home/farid/build/Containerfile
+echo 'inventory page' > /home/farid/build/index.html
+chown -R farid:farid /home/farid/build
+SOLUTION: dnf install -y container-tools
+ssh farid@localhost
+cd ~/build
+cat Containerfile
+podman build -t inventory:1.0 .
+podman images
+podman run -d --name inventory -p 8085:8080 localhost/inventory:1.0
+podman ps
+curl http://localhost:8085/
+exit
+CHECK: pkg podman; cimage farid localhost/inventory:1.0; container farid inventory localhost/inventory:1.0; cport farid inventory 8085:8080; httpok http://localhost:8085/ inventory page
+EXPLANATION: Rootless containers belong to the user that runs podman: log in as that user (ssh farid@localhost), not as root — root's images and containers are a separate store. podman build -t NAME:TAG DIR reads DIR/Containerfile; an unqualified name is stored as localhost/NAME:TAG. Rootless users cannot publish host ports below 1024.
+HINT: dnf install container-tools; ssh farid@localhost; podman build -t inventory:1.0 ~/build; podman run -d --name inventory -p 8085:8080 localhost/inventory:1.0.
+LEVEL: med
+TIME: 12
+
+Question X of Y
+Manage containers. As the user farid (password redhat) run a rootless container named notes from the image registry.access.redhat.com/ubi9/httpd-24. Publish host port 8088 to container port 8080 and mount the host directory /home/farid/data at /var/www/html so that SELinux allows the container to use it. Configure it with a Quadlet file /home/farid/.config/containers/systemd/notes.container so that systemd generates the user service notes.service, and make sure it starts at boot even when farid is not logged in.
+SETUP: dnf config-manager --add-repo http://repo.example.com/AppStream
+useradd farid
+echo redhat | passwd --stdin farid
+mkdir -p /home/farid/data
+echo 'farid notes' > /home/farid/data/index.html
+chown -R farid:farid /home/farid/data
+SOLUTION: dnf install -y container-tools
+ssh farid@localhost
+mkdir -p ~/.config/containers/systemd
+echo "[Container]" > ~/.config/containers/systemd/notes.container
+echo "Image=registry.access.redhat.com/ubi9/httpd-24" >> ~/.config/containers/systemd/notes.container
+echo "ContainerName=notes" >> ~/.config/containers/systemd/notes.container
+echo "PublishPort=8088:8080" >> ~/.config/containers/systemd/notes.container
+echo "Volume=%h/data:/var/www/html:Z" >> ~/.config/containers/systemd/notes.container
+echo "[Install]" >> ~/.config/containers/systemd/notes.container
+echo "WantedBy=default.target" >> ~/.config/containers/systemd/notes.container
+systemctl --user daemon-reload
+systemctl --user start notes.service
+systemctl --user status notes.service
+loginctl enable-linger farid
+podman ps
+exit
+curl http://localhost:8088/
+CHECK: container farid notes registry.access.redhat.com/ubi9/httpd-24; cport farid notes 8088:8080; cvolume farid notes /home/farid/data:/var/www/html; secontext /home/farid/data container_file_t; userunit farid notes.service; linger farid; httpok http://localhost:8088/ farid notes
+EXPLANATION: Quadlet: systemctl --user daemon-reload turns NAME.container into the generated unit NAME.service; it cannot be enabled with systemctl enable — [Install] WantedBy=default.target starts it with the user manager. Log in with ssh farid@localhost: after su/sudo there is no user session bus, and systemctl --user fails with "$DBUS_SESSION_BUS_ADDRESS and $XDG_RUNTIME_DIR not defined". The :Z volume option relabels the host directory container_file_t. loginctl enable-linger keeps the user's systemd running after logout and starts its services at boot.
+HINT: ssh farid@localhost; podman run ... -v DIR:CDIR:Z; then a .container file + systemctl --user daemon-reload; finally loginctl enable-linger farid.
+LEVEL: hard
+TIME: 18
