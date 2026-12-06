@@ -1176,6 +1176,16 @@ function installUsr(){for(const d of USR_DIRS)mkdirP(d);
   for(const [p,to] of Object.entries(USR_LINKS)){if(lookup(p,false))continue;mkdirP(dirname(p));put(p,{t:'l',to,m:0o777,u:0,g:0,mt:now()})}
   for(const [dir,f] of manStubs()){mkdirP(dir);if(!lookup(dir+'/'+f,false))put(dir+'/'+f,mkf('',0o644,0,0))}
   for(const pk of ['bash','coreutils','openssh','sudo','systemd','firewalld','NetworkManager','dnf','vim-minimal'])mkdirP('/usr/share/doc/'+pk)}
+/* A save made by an older version of the app holds the default tree of that version: add the defaults
+   it lacks (never replacing or re-creating what is there), once — the next save records FS_VER. */
+const FS_VER=2;
+function fsUpgrade(){const add=(p,node)=>{if(lookup(p,false))return;mkdirP(dirname(p));put(p,node)};
+  for(const d of ETC_DIRS)mkdirP(d);
+  for(const [p,[d,m]] of Object.entries(ETC_FILES))add(p,mkf(d,m===undefined?0o644:m,0,0));
+  for(const [p,to] of Object.entries(ETC_LINKS))add(p,{t:'l',to,m:0o777,u:0,g:0,mt:now()});
+  for(const [p,k,m] of [['/etc/gshadow','gshadow',0],['/etc/subuid','subid',0o644],['/etc/subgid','subid',0o644],['/etc/selinux/targeted/contexts/files/file_contexts.local','fclocal',0o644],['/etc/firewalld/zones/public.xml','zone',0o644],['/etc/NetworkManager/system-connections/eth0.nmconnection','nmconn',0o600]])add(p,{t:'f',m,u:0,g:0,gen:k,mt:now()});
+  installUsr();
+  (function w(n,p){if(!n.ctx){n.ctx=policyCtx(p);n.sys=1}if(n.t==='d')for(const k in n.c)w(n.c[k],(p==='/'?'':p)+'/'+k)})(fs,'/')}
 /* Auto-saves keep a copy of the whole tree; default file texts are stored by reference instead. */
 const defHash=s=>{let h=0x811c9dc5;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return (h>>>0).toString(36)+'.'+s.length};
 let DEF_TEXT=null;
@@ -3371,7 +3381,7 @@ function wsSnapshot(){const ub=lookup('/usr/bin',false),stubs=[];let full=null;
   if(ub&&ub.t==='d'){full=ub.c;const c={};for(const k in full){const n=full[k];if(C[k]&&n.t==='f'&&!n.d&&!n.gen&&!n.acl&&n.m===0o755&&n.u===0&&n.g===0)stubs.push(k);else c[k]=n}ub.c=c}
   const manDirs=[];for(const [dir,f] of manStubs()){const dn=lookup(dir,false),n=dn&&dn.t==='d'&&dn.c[f];if(n&&n.t==='f'&&!n.d&&!n.gen&&!n.acl&&n.m===0o644&&n.u===0&&n.g===0){manDirs.push([dn,f,n]);delete dn.c[f]}}
   const undo=fsDehydrate(fs);
-  try{return {v:1,g:packGraph({svc,pkgs,fw,fs,users,groups,blk,net,jlog,sebools,atjobs,fp,sel,suStack,ctr}),
+  try{return {v:1,fsv:FS_VER,g:packGraph({svc,pkgs,fw,fs,users,groups,blk,net,jlog,sebools,atjobs,fp,sel,suStack,ctr}),
     p:{selinux,bootTarget,fstabDirty,cwd,oldpwd,lastCode,hostName,euName},stubs,
     log:[...linesEl.childNodes].slice(-250).map(d=>[d.className.replace(/^ln ?/,''),d.textContent])}}
   finally{undo();for(const [dn,f,n] of manDirs)dn.c[f]=n;if(full)ub.c=full}}
@@ -3380,7 +3390,7 @@ function wsApply(s){const g=unpackGraph(s.g);
   ({selinux,bootTarget,fstabDirty,cwd,oldpwd,lastCode,hostName,euName}=s.p);repl=null;sink=null;
   const ub=lookup('/usr/bin',false);
   if(ub&&ub.t==='d')for(const k of s.stubs||[])if(!ub.c[k])ub.c[k]=Object.assign(mkf('',0o755,0,0),{ctx:policyCtx('/usr/bin/'+k),sys:1});
-  fsHydrate(fs);for(const [dir,f] of manStubs()){const dn=lookup(dir,false);if(dn&&dn.t==='d'&&!dn.c[f])dn.c[f]=Object.assign(mkf('',0o644,0,0),{ctx:policyCtx(dir+'/'+f),sys:1})}
+  fsHydrate(fs);if((s.fsv||1)<FS_VER)fsUpgrade();for(const [dir,f] of manStubs()){const dn=lookup(dir,false);if(dn&&dn.t==='d'&&!dn.c[f])dn.c[f]=Object.assign(mkf('',0o644,0,0),{ctx:policyCtx(dir+'/'+f),sys:1})}
   linesEl.textContent='';for(const [cls,txt] of s.log||[]){const d=document.createElement('div');d.className='ln'+(cls?' '+cls:'');d.textContent=txt;linesEl.append(d)}
   updPrompt();tout.scrollTop=tout.scrollHeight}
 function wsAll(){const o=LS.get(WS_KEY,{});return o&&typeof o==='object'&&!Array.isArray(o)?o:{}}
