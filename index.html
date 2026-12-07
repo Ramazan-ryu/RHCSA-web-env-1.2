@@ -1218,11 +1218,10 @@ function installEtc(){for(const d of ETC_DIRS)mkdirP(d);
 function resetEnv(){
   euName='root';suStack=[];
   users=[{n:'root',uid:0,gid:0,home:'/root',sh:'/bin/bash',pw:'$6$x'},{n:'bin',uid:1,gid:1,home:'/bin',sh:'/sbin/nologin'},{n:'daemon',uid:2,gid:2,home:'/sbin',sh:'/sbin/nologin'},{n:'nobody',uid:65534,gid:65534,home:'/',sh:'/sbin/nologin'}];
-  groups=[{n:'root',gid:0,m:[]},{n:'bin',gid:1,m:[]},{n:'daemon',gid:2,m:[]},{n:'wheel',gid:10,m:[]},{n:'users',gid:100,m:[]},{n:'nobody',gid:65534,m:[]}];
+  groups=[{n:'root',gid:0,m:[]},{n:'bin',gid:1,m:[]},{n:'daemon',gid:2,m:[]},{n:'tty',gid:5,m:[]},{n:'disk',gid:6,m:[]},{n:'wheel',gid:10,m:[]},{n:'users',gid:100,m:[]},{n:'nobody',gid:65534,m:[]}];
   hostName='server1.example.com';fs=mkd();
   for(const p of ['bin','boot','dev','etc','etc/skel','etc/ssh','home','mnt','opt','proc','root','run','srv','tmp','usr','usr/bin','usr/sbin','usr/share','usr/share/dict','usr/share/doc','usr/local','usr/local/bin','usr/local/sbin','usr/local/etc','usr/local/lib','usr/local/share','var','var/log','var/tmp','var/spool','var/spool/mail'])put('/'+p,mkd());
   fs.c.root.m=0o550;fs.c.tmp.m=0o1777;fs.c.var.c.tmp.m=0o1777;
-  put('/dev/null',{t:'f',m:0o666,u:0,g:0,d:'',mt:now()});
   put('/etc/passwd',{t:'f',m:0o644,u:0,g:0,gen:'passwd',mt:now()});
   put('/etc/group',{t:'f',m:0o644,u:0,g:0,gen:'group',mt:now()});
   put('/etc/shadow',{t:'f',m:0o000,u:0,g:0,gen:'shadow',mt:now()});
@@ -1276,7 +1275,7 @@ function resetEnv(){
     mounts:[{dev:'/dev/mapper/rhel-root',src:'/dev/mapper/rhel-root',target:'/',fstype:'xfs',opts:'defaults',size:16*GIB},
             {dev:'/dev/vda1',src:'/dev/vda1',target:'/boot',fstype:'xfs',opts:'defaults',size:1*GIB}]};
   for(const k of Object.keys(C))if(!BUILTIN.includes(k))put('/usr/bin/'+k,mkf('',0o755));
-  installEtc();installUsr();
+  installEtc();installUsr();installDev();
   stampPolicy('/',fs);
   cwd='/root';oldpwd='/root';lastCode=0}
 
@@ -1318,7 +1317,7 @@ function print(text,cls){if(sink!==null){sink+=text;return}
   const d=document.createElement('div');d.className='ln'+(cls?' '+cls:'');d.textContent=String(text).replace(/\n$/,'');linesEl.append(d);
   while(linesEl.childNodes.length>1500)linesEl.firstChild.remove();
   tout.scrollTop=tout.scrollHeight}
-function writeFile(abs,data,append){if(abs==='/dev/null')return;const n=lookup(abs);
+function writeFile(abs,data,append){if(abs==='/dev/null')return;const n=lookup(abs);if(n&&n.dev)return;
   if(n){if(n.t==='d')fail(`bash: ${abs}: Is a directory`);if(!canAccess(n,2))fail(`bash: ${abs}: Permission denied`);if(n.gen){n.d=content(n);delete n.gen}n.d=append?(n.d||'')+data:data;n.mt=now();return}
   const p=lookup(dirname(abs));if(!p||p.t!=='d')fail(`bash: ${abs}: No such file or directory`);if(!canAccess(p,3))fail(`bash: ${abs}: Permission denied`);
   const nf=mkf(data);labelNew(nf,abs,p);p.c[basename(abs)]=nf}
@@ -1338,7 +1337,7 @@ function runLine(line){const toks=tokenize(line);
   for(const it of items){if(!it.toks.length)continue;if(it.conn==='&&'&&code!==0)continue;if(it.conn==='||'&&code===0)continue;
     try{code=runPipeline(it.toks)}catch(e){if(e&&e.sh){print(e.message,'err');code=e.code||1}else{print(t('shInternal')+e.message,'err');code=1}}
     lastCode=code}}
-function runPipeline(toks){
+function runPipeline(toks){syncDev();
   const cmds=[[]];for(const t of toks){if(t.op==='|')cmds.push([]);else cmds[cmds.length-1].push(t)}
   let input='',code=0;
   for(let ci=0;ci<cmds.length;ci++){const words=[],r={},tk=cmds[ci];
@@ -1359,7 +1358,7 @@ function exec(argv,x){if(!argv.length)return 0;const [name,...args]=argv;
   if(args.includes('--help')&&MAN[name]){x.o(helpText(name));return 0}
   const deny=euName!=='root'?nonRootDeny(name,args):null;if(deny){x.e(deny);return 1}
   const fn=C[name];
-  if(fn){try{const r=fn(args,x);return r==null?0:r}catch(e){if(e&&e.sh){x.e(e.message);return e.code||1}throw e}}
+  if(fn){syncDev();try{const r=fn(args,x);return r==null?0:r}catch(e){if(e&&e.sh){x.e(e.message);return e.code||1}throw e}}
   if(NOEMU.includes(name)){x.e(t('shNotEmu',name));return 127}
   x.e(`bash: ${name}: command not found`);return 127}
 
@@ -1386,7 +1385,7 @@ function applyMode(spec,cur,isDir){
     const mask=(U?0o4700:0)|(G?0o2070:0)|(O?0o1007:0);
     if(r[2]==='+')m|=b;else if(r[2]==='-')m&=~b;else m=(m&~mask)|b}
   return m}
-function modeStr(n){const m=n.m;const a=[n.t==='d'?'d':n.t==='l'?'l':'-'];const r='rwxrwxrwx';
+function modeStr(n){const m=n.m;const a=[n.dev||(n.t==='d'?'d':n.t==='l'?'l':'-')];const r='rwxrwxrwx';
   for(let i=0;i<9;i++)a.push(m&(1<<(8-i))?r[i]:'-');
   if(m&0o4000)a[3]=a[3]==='x'?'s':'S';if(m&0o2000)a[6]=a[6]==='x'?'s':'S';if(m&0o1000)a[9]=a[9]==='x'?'t':'T';
   return a.join('')+(n.acl&&Object.keys(n.acl).length?'+':'.')}
@@ -1396,7 +1395,7 @@ const fdate=t=>{const d=new Date(t);return `${MON[d.getMonth()]} ${String(d.getD
 const sizeOf=n=>n.t==='d'?4096:n.t==='l'?n.to.length:content(n).length;
 const human=b=>b<1024?String(b):b<1048576?(b/1024).toFixed(1).replace(/\.0$/,'')+'K':(b/1048576).toFixed(1)+'M';
 function longRows(items,h,Z){
-  const rows=items.map(([nm,n])=>[modeStr(n),String(n.t==='d'?2+Object.values(n.c).filter(c=>c.t==='d').length:1),uname(n.u),gname(n.g),h?human(sizeOf(n)):String(sizeOf(n)),fdate(n.mt),nm+(n.t==='l'?' -> '+n.to:''),Z?ctxStr(n)+' ':'']);
+  const rows=items.map(([nm,n])=>[modeStr(n),String(n.t==='d'?2+Object.values(n.c).filter(c=>c.t==='d').length:1),uname(n.u),gname(n.g),n.dev?n.maj+', '+String(n.min).padStart(3):h?human(sizeOf(n)):String(sizeOf(n)),fdate(n.mt),nm+(n.t==='l'?' -> '+n.to:''),Z?ctxStr(n)+' ':'']);
   const w=[1,2,3,4].map(i=>Math.max(0,...rows.map(r=>r[i].length)));
   return rows.map(r=>`${r[0]} ${r[1].padStart(w[0])} ${r[2].padEnd(w[1])} ${r[3].padEnd(w[2])} ${r[7]}${r[4].padStart(w[3])} ${r[5]} ${r[6]}`).join('\n')}
 function walk(n,fn){fn(n);if(n.t==='d')for(const k in n.c){const c=n.c[k];if(c.t!=='l')walk(c,fn)}}
@@ -1412,7 +1411,7 @@ function nOpt(a){let n='10';const rest=[];for(let i=0;i<a.length;i++){const s=a[
 function srcs(files,x,cmd){if(!files.length)return [['',x.in]];const out=[];
   for(const p of files){try{const d=readArg(p,cmd);out.push([p,d===null?x.in:d])}catch(e){x.e(e.message)}}return out}
 function nextId(list,key,min=1000){const s=new Set(list.map(i=>i[key]));let v=min;while(s.has(v))v++;return v}
-function fileType(n){return n.t==='d'?'directory':n.t==='l'?'symbolic link':content(n).length?'regular file':'regular empty file'}
+function fileType(n){return n.dev==='b'?'block special file':n.dev==='c'?'character special file':n.t==='d'?'directory':n.t==='l'?'symbolic link':content(n).length?'regular file':'regular empty file'}
 
 /* ================= commands ================= */
 const C={};
@@ -1669,7 +1668,7 @@ C.find=(a,x)=>{let i=0;const paths=[];while(i<a.length&&!a[i].startsWith('-')&&a
       case '!':case '-not':neg=true;continue;
       case '-name':case '-iname':{const r=globRe(v(),t==='-iname'?'i':'');p=(n,path)=>r.test(basename(path));break}
       case '-path':{const r=globRe(v());p=(n,path)=>r.test(path);break}
-      case '-type':{const ty=v();p=n=>({f:'f',d:'d',l:'l'})[ty]===n.t;break}
+      case '-type':{const ty=v();p=n=>ty==='b'||ty==='c'?n.dev===ty:({f:'f',d:'d',l:'l'})[ty]===n.t&&!n.dev;break}
       case '-user':{const s=v();const u=userBy(s);if(!u)fail(`find: ‘${s}’ is not the name of a known user`);p=n=>n.u===u.uid;break}
       case '-group':{const s=v();const g=groupBy(s);if(!g)fail(`find: ‘${s}’ is not the name of an existing group`);p=n=>n.g===g.gid;break}
       case '-uid':{const s=+v();p=n=>n.u===s;break}
@@ -1702,7 +1701,7 @@ C.stat=(a,x)=>{const {rest}=opts(a);if(!rest.length)fail('stat: missing operand'
     const ts=`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}.000000000 +0400`;
     x.o(`  File: ${p}${n.t==='l'?' -> '+n.to:''}\n  Size: ${String(sizeOf(n)).padEnd(10)}\tBlocks: 8          IO Block: 4096   ${fileType(n)}\nAccess: (${(n.m&0o7777).toString(8).padStart(4,'0')}/${modeStr(n).slice(0,10)})  Uid: (${String(n.u).padStart(5)}/${uname(n.u).padStart(8)})   Gid: (${String(n.g).padStart(5)}/${gname(n.g).padStart(8)})\nContext: unconfined_u:object_r:${n.t==='d'?'default_t':'admin_home_t'}:s0\nAccess: ${ts}\nModify: ${ts}\nChange: ${ts}`)}
   return code};
-C.file=(a,x)=>{for(const p of a){const n=lookup(norm(p),false);x.o(`${p}: ${!n?'cannot open (No such file or directory)':n.t==='l'?'symbolic link to '+n.to:n.t==='d'?'directory':content(n).length?'ASCII text':'empty'}`)}};
+C.file=(a,x)=>{for(const p of a){const n=lookup(norm(p),false);x.o(`${p}: ${!n?'cannot open (No such file or directory)':n.t==='l'?'symbolic link to '+n.to:n.dev?(n.dev==='b'?'block':'character')+` special (${n.maj}/${n.min})`:n.t==='d'?'directory':content(n).length?'ASCII text':'empty'}`)}};
 C.tree=(a,x)=>{const {f,rest}=opts(a);const p=rest[0]||'.';const n=lookup(norm(p));if(!n||n.t!=='d')fail(`${p} [error opening dir]`);let D=0,F=0;x.o(p);
   const rec=(nd,pre)=>{const ks=Object.keys(nd.c).filter(k=>f.a||!k.startsWith('.')).sort();ks.forEach((k,i)=>{const c=nd.c[k],last=i===ks.length-1;
     x.o(pre+(last?'└── ':'├── ')+k+(c.t==='l'?' -> '+c.to:''));if(c.t==='d'){D++;rec(c,pre+(last?'    ':'│   '))}else F++})};
@@ -1981,9 +1980,47 @@ function devInfo(spec){spec=String(spec);
   if(/^UUID=/i.test(spec)){const u=spec.slice(5).replace(/^"|"$/g,'');const pt=allParts().find(x=>x.uuid===u);if(pt)return{path:pt.path,fstype:pt.fstype,uuid:u,size:pt.size};const lv=blk.lvs.find(l=>l.uuid===u);if(lv)return{path:lvPath(lv),fstype:lv.fstype,uuid:u,size:lv.size,fssize:lv.fssize};return null}
   if(/^LABEL=/i.test(spec)){const L=spec.slice(6).replace(/^"|"$/g,'');const pt=allParts().find(x=>x.label===L);if(pt)return{path:pt.path,fstype:pt.fstype,uuid:pt.uuid,size:pt.size};return null}
   const lv=lvByPath(spec);if(lv)return{path:lvPath(lv),fstype:lv.fstype,uuid:lv.uuid,size:lv.size,fssize:lv.fssize};
-  const pt=partByPath(spec);if(pt)return{path:pt.path,fstype:pt.fstype,uuid:pt.uuid,size:pt.size};
+  const pt=partByPath(spec);if(pt)return{path:'/dev/'+pt.name,fstype:pt.fstype,uuid:pt.uuid,size:pt.size};
   const dk=diskByDev(spec);if(dk)return{path:devNorm(spec),fstype:dk.fstype,uuid:dk.uuid,size:dk.size};
   return null}
+/* ---- /dev: devtmpfs + udev. Fixed nodes are made once; disks, partitions, LVs and the
+   /dev/disk/by-* links follow blk (rebuilt when it changes). Not kept in auto-saves. ---- */
+const mkdev=(ty,maj,min,m=0o660,g=0)=>({t:'f',dev:ty,maj,min,m,u:0,g,d:'',mt:now()});
+const DEV_STATIC=[['autofs',10,235,0o644],['console',5,1,0o600],['cpu_dma_latency',10,125,0o600],['cuse',10,203,0o600],['full',1,7,0o666],['fuse',10,229,0o666],['hwrng',10,183,0o600],
+  ['kmsg',1,11,0o644],['loop-control',10,237,0o660,6],['null',1,3,0o666],['ppp',108,0,0o600],['ptmx',5,2,0o666,5],['random',1,8,0o666],['rfkill',10,242,0o664],['rtc0',250,0,0o600],['snapshot',10,231,0o600],
+  ['tty',5,0,0o666,5],['uhid',10,239,0o600],['uinput',10,223,0o600],['urandom',1,9,0o666],['userfaultfd',10,126,0o600],['vga_arbiter',10,127,0o600],['vhci',10,137,0o600],['vhost-net',10,238,0o600],
+  ['vhost-vsock',10,241,0o600],['vsock',10,121,0o666],['zero',1,5,0o666],['mapper/control',10,236,0o600],['net/tun',10,200,0o666],['vfio/vfio',10,196,0o666],['pts/0',136,0,0o620,5],
+  ['input/event0',13,64],['input/event1',13,65],['input/event2',13,66],['input/mice',13,63],['input/mouse0',13,32],['dri/card0',226,0],['dri/renderD128',226,128,0o666],
+  ...Array.from({length:64},(_,i)=>['tty'+i,4,i,0o620,5]),...[0,1,2,3].map(i=>['ttyS'+i,4,64+i,0o660,5]),
+  ['vcs',7,0,0o620,5],['vcsa',7,128,0o620,5],['vcsu',7,64,0o620,5],...[1,2,3,4,5,6].flatMap(i=>[['vcs'+i,7,i,0o620,5],['vcsa'+i,7,128+i,0o620,5],['vcsu'+i,7,64+i,0o620,5]])];
+const DEV_LINKS={core:'/proc/kcore',fd:'/proc/self/fd',stdin:'/proc/self/fd/0',stdout:'/proc/self/fd/1',stderr:'/proc/self/fd/2',initctl:'/run/initctl',log:'/run/systemd/journal/dev-log',rtc:'rtc0'};
+let devSig=null,devDyn=[];
+const devLink=to=>({t:'l',to,m:0o777,u:0,g:0,mt:now()});
+function installDev(){const D=mkd();fs.c.dev=D;devSig=null;devDyn=[];
+  for(const d of ['block','char','disk','dri','hugepages','input','mapper','mqueue','net','pts','shm','vfio'])D.c[d]=mkd(0o755,0,0);D.c.pts.m=0o755;D.c.shm.m=0o1777;
+  for(const [p,maj,min,m,g] of DEV_STATIC){const parts=p.split('/'),nd=parts.length>1?D.c[parts[0]]:D;nd.c[parts[parts.length-1]]=mkdev(p==='pts/ptmx'?'c':'c',maj,min,m,g);D.c.char.c[maj+':'+min]=devLink('../'+p)}
+  D.c.pts.c.ptmx=mkdev('c',5,2,0o000);
+  for(const [k,to] of Object.entries(DEV_LINKS))D.c[k]=devLink(to);
+  stampPolicy('/dev',D);syncDev()}
+function syncDev(){const D=fs&&fs.c&&fs.c.dev;if(!D||D.t!=='d'||!blk||!blk.disks)return;
+  const disks=Object.keys(blk.disks).sort();
+  const sig=JSON.stringify([disks.map(d=>{const k=blk.disks[d];return [d,k.fstype,k.uuid,k.parts.map(p=>[p.name,p.fstype,p.uuid,p.label])]}),blk.lvs.map(l=>[l.vg,l.name,l.fstype,l.uuid]),blk.pvs.map(v=>v.dev)]);
+  if(sig===devSig&&D.c.disk)return;devSig=sig;
+  for(const k of devDyn)delete D.c[k];devDyn=[];
+  const add=(k,n)=>{D.c[k]=n;devDyn.push(k)};
+  for(const sub of ['block','disk'])D.c[sub]=mkd(0o755,0,0);for(const k of Object.keys(D.c.mapper.c))if(k!=='control')delete D.c.mapper.c[k];
+  const dk=D.c.disk;for(const s of ['by-id','by-label','by-path','by-uuid'])dk.c[s]=mkd(0o755,0,0);
+  const blkNode=(name,maj,min)=>{add(name,mkdev('b',maj,min,0o660,6));D.c.block.c[maj+':'+min]=devLink('../'+name)};
+  const byU=(u,name)=>{if(u)dk.c['by-uuid'].c[u]=devLink('../../'+name)};
+  disks.forEach((d,i)=>{const k=blk.disks[d],base=i*16,pci='pci-0000:0'+(4+i).toString(16)+':00.0';blkNode(d,252,base);
+    dk.c['by-path'].c[pci]=devLink('../../'+d);dk.c['by-path'].c['virtio-'+pci]=devLink('../../'+d);if(pvByDev('/dev/'+d))dk.c['by-id'].c['lvm-pv-uuid-'+(k.uuid||(k.pvuuid=k.pvuuid||genUuid()))]=devLink('../../'+d);else if(k.fstype)byU(k.uuid,d);
+    k.parts.forEach(p=>{const num=+(/(\d+)$/.exec(p.name)||[0,0])[1];blkNode(p.name,252,base+num);
+      dk.c['by-path'].c[pci+'-part'+num]=devLink('../../'+p.name);dk.c['by-path'].c['virtio-'+pci+'-part'+num]=devLink('../../'+p.name);
+      if(p.fstype==='LVM2_member'||pvByDev('/dev/'+p.name))dk.c['by-id'].c['lvm-pv-uuid-'+p.uuid]=devLink('../../'+p.name);else if(p.fstype)byU(p.uuid,p.name);if(p.label)dk.c['by-label'].c[p.label]=devLink('../../'+p.name)})});
+  blk.lvs.forEach((lv,i)=>{const dm='dm-'+i;blkNode(dm,253,i);D.c.mapper.c[mapperName(lv)]=devLink('../'+dm);
+    if(!D.c[lv.vg]||devDyn.indexOf(lv.vg)<0)add(lv.vg,mkd(0o755,0,0));D.c[lv.vg].c[lv.name]=devLink('../'+dm);
+    dk.c['by-id'].c['dm-name-'+mapperName(lv)]=devLink('../../'+dm);dk.c['by-id'].c['dm-uuid-LVM-'+String(lv.uuid).replace(/-/g,'')]=devLink('../../'+dm);if(lv.fstype)byU(lv.uuid,dm)});
+  stampPolicy('/dev',D)}
 function fstabLines(){const f=lookup('/etc/fstab');return splitLines(f?content(f):'').map(l=>l.trim()).filter(l=>l&&!l.startsWith('#')).map(l=>{const p=l.split(/\s+/);return {spec:p[0],target:p[1],fstype:p[2],opts:p[3]||'defaults',raw:l}})}
 const fstabSwapLines=()=>fstabLines().filter(e=>e.fstype==='swap');
 /* ---- logging / diagnostics ---- */
@@ -2153,7 +2190,7 @@ const SE_POLICY=[['/etc/shadow','shadow_t'],['/etc/selinux(/.*)?','selinux_confi
   ['/tmp','tmp_t'],['/tmp/.+','user_tmp_t'],['/var/tmp','tmp_t'],['/var/tmp/.+','user_tmp_t'],
   ['/var/www/cgi-bin(/.*)?','httpd_sys_script_exec_t'],['/var/www(/.*)?','httpd_sys_content_t'],['/var/log(/.*)?','var_log_t'],
   ['/var/ftp(/.*)?','public_content_t'],['/var/spool/cron(/.*)?','user_cron_spool_t'],['/var/lib/nfs(/.*)?','var_lib_nfs_t'],['/var(/.*)?','var_t'],
-  ['/srv(/.*)?','var_t'],['/mnt(/.*)?','mnt_t'],['/boot(/.*)?','boot_t'],['/dev(/.*)?','device_t'],['/proc(/.*)?','proc_t'],['/run(/.*)?','var_run_t'],
+  ['/srv(/.*)?','var_t'],['/mnt(/.*)?','mnt_t'],['/boot(/.*)?','boot_t'],['/dev/(vd[a-z]+[0-9]*|sd[a-z]+[0-9]*|dm-[0-9]+)','fixed_disk_device_t'],['/dev/null','null_device_t'],['/dev/zero','zero_device_t'],['/dev/u?random','random_device_t'],['/dev/tty[0-9]*|/dev/vcs.*','tty_device_t'],['/dev/console','console_device_t'],['/dev/ptmx|/dev/pts/ptmx','ptmx_t'],['/dev/pts(/.*)?','devpts_t'],['/dev/shm(/.*)?','tmpfs_t'],['/dev/mapper/control','lvm_control_t'],['/dev/fuse','fuse_device_t'],['/dev(/.*)?','device_t'],['/proc(/.*)?','proc_t'],['/run(/.*)?','var_run_t'],
   ['/usr/local/s?bin(/.*)?','bin_t'],['/usr/s?bin(/.*)?','bin_t'],['/usr/lib(64)?(/.*)?','lib_t'],['/usr(/.*)?','usr_t'],['/s?bin(/.*)?','bin_t'],['/opt(/.*)?','usr_t'],
   ['/','root_t'],['/.*','default_t']].map(([r,t])=>({r,t,re:new RegExp('^(?:'+r+')$')}));
 const reStem=r=>(/^[^(\[.*+?\\$^|{]*/.exec(r)||[''])[0].length;
@@ -3380,17 +3417,18 @@ function unpackGraph(root){const ids=new Map();
 function wsSnapshot(){const ub=lookup('/usr/bin',false),stubs=[];let full=null;
   if(ub&&ub.t==='d'){full=ub.c;const c={};for(const k in full){const n=full[k];if(C[k]&&n.t==='f'&&!n.d&&!n.gen&&!n.acl&&n.m===0o755&&n.u===0&&n.g===0)stubs.push(k);else c[k]=n}ub.c=c}
   const manDirs=[];for(const [dir,f] of manStubs()){const dn=lookup(dir,false),n=dn&&dn.t==='d'&&dn.c[f];if(n&&n.t==='f'&&!n.d&&!n.gen&&!n.acl&&n.m===0o644&&n.u===0&&n.g===0){manDirs.push([dn,f,n]);delete dn.c[f]}}
+  const devN=fs.c.dev;delete fs.c.dev;
   const undo=fsDehydrate(fs);
   try{return {v:1,fsv:FS_VER,g:packGraph({svc,pkgs,fw,fs,users,groups,blk,net,jlog,sebools,atjobs,fp,sel,suStack,ctr}),
     p:{selinux,bootTarget,fstabDirty,cwd,oldpwd,lastCode,hostName,euName},stubs,
     log:[...linesEl.childNodes].slice(-250).map(d=>[d.className.replace(/^ln ?/,''),d.textContent])}}
-  finally{undo();for(const [dn,f,n] of manDirs)dn.c[f]=n;if(full)ub.c=full}}
+  finally{if(devN)fs.c.dev=devN;undo();for(const [dn,f,n] of manDirs)dn.c[f]=n;if(full)ub.c=full}}
 function wsApply(s){const g=unpackGraph(s.g);
   ({svc,pkgs,fw,fs,users,groups,blk,net,jlog,sebools,atjobs,fp,sel,suStack,ctr}=g);if(!ctr)ctr=newCtr();if(!sel.avc)sel.avc=[];
   ({selinux,bootTarget,fstabDirty,cwd,oldpwd,lastCode,hostName,euName}=s.p);repl=null;sink=null;
   const ub=lookup('/usr/bin',false);
   if(ub&&ub.t==='d')for(const k of s.stubs||[])if(!ub.c[k])ub.c[k]=Object.assign(mkf('',0o755,0,0),{ctx:policyCtx('/usr/bin/'+k),sys:1});
-  fsHydrate(fs);if((s.fsv||1)<FS_VER)fsUpgrade();for(const [dir,f] of manStubs()){const dn=lookup(dir,false);if(dn&&dn.t==='d'&&!dn.c[f])dn.c[f]=Object.assign(mkf('',0o644,0,0),{ctx:policyCtx(dir+'/'+f),sys:1})}
+  fsHydrate(fs);if((s.fsv||1)<FS_VER)fsUpgrade();installDev();for(const [dir,f] of manStubs()){const dn=lookup(dir,false);if(dn&&dn.t==='d'&&!dn.c[f])dn.c[f]=Object.assign(mkf('',0o644,0,0),{ctx:policyCtx(dir+'/'+f),sys:1})}
   linesEl.textContent='';for(const [cls,txt] of s.log||[]){const d=document.createElement('div');d.className='ln'+(cls?' '+cls:'');d.textContent=txt;linesEl.append(d)}
   updPrompt();tout.scrollTop=tout.scrollHeight}
 function wsAll(){const o=LS.get(WS_KEY,{});return o&&typeof o==='object'&&!Array.isArray(o)?o:{}}
