@@ -299,7 +299,7 @@ HINT: Write "%GROUP ALL=(ALL) ALL" into /etc/sudoers.d/GROUP and chmod 440 it.
 LEVEL: med
 TIME: 8
 
-Question X of Y
+Question 25 of 27
 Manage security. The Apache web server (httpd, already installed) must serve /var/www/html on TCP port 85 and start at boot, but the service fails to start. Find the cause in the logs and fix it with SELinux left in enforcing mode, then allow port 85/tcp through the firewall permanently. http://localhost:85/ must show the existing page.
 SETUP: dnf config-manager --add-repo http://repo.example.com/AppStream
 dnf install -y httpd
@@ -324,7 +324,7 @@ HINT: systemctl status / journalctl -u httpd, then ausearch -m AVC or sealert -a
 LEVEL: hard
 TIME: 12
 
-Question X of Y
+Question 26 of 27
 Manage containers. As the user farid (password redhat), install the container tools if needed and build a container image named inventory with tag 1.0 from the Containerfile already in /home/farid/build. Then, still as farid, run a detached container named inventory from that image that publishes host port 8085 to container port 8080. http://localhost:8085/ must show the page built into the image.
 SETUP: dnf config-manager --add-repo http://repo.example.com/AppStream
 useradd farid
@@ -351,7 +351,7 @@ HINT: dnf install container-tools; ssh farid@localhost; podman build -t inventor
 LEVEL: med
 TIME: 12
 
-Question X of Y
+Question 27 of 27
 Manage containers. As the user farid (password redhat) run a rootless container named notes from the image registry.access.redhat.com/ubi9/httpd-24. Publish host port 8088 to container port 8080 and mount the host directory /home/farid/data at /var/www/html so that SELinux allows the container to use it. Configure it with a Quadlet file /home/farid/.config/containers/systemd/notes.container so that systemd generates the user service notes.service, and make sure it starts at boot even when farid is not logged in.
 SETUP: dnf config-manager --add-repo http://repo.example.com/AppStream
 useradd farid

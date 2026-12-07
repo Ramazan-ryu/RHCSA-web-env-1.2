@@ -297,7 +297,7 @@ HINT: Write "%GROUP ALL=(ALL) ALL" into /etc/sudoers.d/GROUP and chmod 440 it.
 LEVEL: med
 TIME: 8
 
-Question X of Y
+Question 25 of 25
 Deploy, configure, and maintain systems. The script /usr/local/bin/sync.sh already exists. Schedule it with systemd instead of cron: create sync.service (Type=oneshot) that runs the script and sync.timer with OnCalendar=hourly so that it runs once every hour. The timer must be active now and after a reboot.
 SETUP: echo '#!/bin/bash' > /usr/local/bin/sync.sh
 echo 'echo "sync ran" >> /var/log/sync.log' >> /usr/local/bin/sync.sh

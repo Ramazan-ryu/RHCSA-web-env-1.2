@@ -21,7 +21,7 @@ HINT: tar czf creates a gzip archive; name the file last argument first.
 LEVEL: easy
 TIME: 5
 
-Question X of Y
+Question 3 of 24
 Create and configure file systems. Members of the group reports must be able to create and edit files in /data/reports, but user rita (a member) gets "Permission denied" when she runs touch /data/reports/q1.txt. Diagnose and correct the problem: the directory must stay owned by root, other users must have no access, and rita must then be able to create the file.
 SETUP: groupadd reports
 useradd -G reports rita

@@ -21,7 +21,7 @@ HINT: tar czf creates a gzip archive; name the file last argument first.
 LEVEL: easy
 TIME: 5
 
-Question X of Y
+Question 3 of 24
 Deploy, configure, and maintain systems. The script /usr/local/bin/cleanup.sh already exists. Schedule it with systemd instead of cron: create cleanup.service (Type=oneshot) that runs the script and cleanup.timer with OnCalendar=*:0/15 so that it runs every 15 minutes. The timer must be active now and after a reboot.
 SETUP: echo '#!/bin/bash' > /usr/local/bin/cleanup.sh
 echo 'echo "cleanup ran" >> /var/log/cleanup.log' >> /usr/local/bin/cleanup.sh

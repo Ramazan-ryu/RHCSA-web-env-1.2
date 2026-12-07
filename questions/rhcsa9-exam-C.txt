@@ -299,7 +299,7 @@ HINT: Write "%GROUP ALL=(ALL) ALL" into /etc/sudoers.d/GROUP and chmod 440 it.
 LEVEL: med
 TIME: 8
 
-Question X of Y
+Question 25 of 27
 Manage security. The Apache web server (httpd, already installed) must serve /var/www/html on TCP port 8999 and start at boot, but the service fails to start. Find the cause in the logs and fix it with SELinux left in enforcing mode, then allow port 8999/tcp through the firewall permanently. http://localhost:8999/ must show the existing page.
 SETUP: dnf config-manager --add-repo http://repo.example.com/AppStream
 dnf install -y httpd
@@ -324,7 +324,7 @@ HINT: systemctl status / journalctl -u httpd, then ausearch -m AVC or sealert -a
 LEVEL: hard
 TIME: 12
 
-Question X of Y
+Question 26 of 27
 Manage containers. As the user dmitri (password redhat), install the container tools if needed and build a container image named reporter with tag latest from the Containerfile already in /home/dmitri/build. Then, still as dmitri, run a detached container named reporter from that image that publishes host port 8083 to container port 8080. http://localhost:8083/ must show the page built into the image.
 SETUP: dnf config-manager --add-repo http://repo.example.com/AppStream
 useradd dmitri
@@ -351,7 +351,7 @@ HINT: dnf install container-tools; ssh dmitri@localhost; podman build -t reporte
 LEVEL: med
 TIME: 12
 
-Question X of Y
+Question 27 of 27
 Manage containers. As the user dmitri (password redhat) run a rootless container named db from the image registry.lab.example.com/rhel9/mariadb-105 (log in to registry.lab.example.com as admin with password redhat321 first) with the environment variable MYSQL_ROOT_PASSWORD=redhat. Publish host port 3306 to container port 3306 and mount the host directory /home/dmitri/db at /var/lib/mysql/data so that SELinux allows the container to use it. Configure it as the systemd user service container-db.service (podman generate systemd --new), and make sure it starts at boot even when dmitri is not logged in.
 SETUP: dnf config-manager --add-repo http://repo.example.com/AppStream
 useradd dmitri

@@ -297,7 +297,7 @@ HINT: Write "%GROUP ALL=(ALL) ALL" into /etc/sudoers.d/GROUP and chmod 440 it.
 LEVEL: med
 TIME: 8
 
-Question X of Y
+Question 25 of 27
 Manage security. httpd is running and serves /var/www/html on port 80, but http://localhost/ answers "403 Forbidden" since an administrator moved index.html from /root into the document root. Find the cause and fix it so that the page is served with SELinux in enforcing mode. Do not change file permissions or disable SELinux.
 SETUP: dnf config-manager --add-repo http://repo.example.com/AppStream
 dnf install -y httpd
@@ -316,7 +316,7 @@ HINT: ls -Z shows the label; ausearch -m AVC / sealert explain the denial; resto
 LEVEL: med
 TIME: 10
 
-Question X of Y
+Question 26 of 27
 Manage containers. As the user carol (password redhat), install the container tools if needed and build a container image named logger with tag 2 from the Containerfile already in /home/carol/build. Then, still as carol, run a detached container named logger from that image that publishes host port 8082 to container port 8080. http://localhost:8082/ must show the page built into the image.
 SETUP: dnf config-manager --add-repo http://repo.example.com/AppStream
 useradd carol
@@ -343,7 +343,7 @@ HINT: dnf install container-tools; ssh carol@localhost; podman build -t logger:2
 LEVEL: med
 TIME: 12
 
-Question X of Y
+Question 27 of 27
 Manage containers. As the user carol (password redhat) run a rootless container named site from the image registry.access.redhat.com/ubi9/nginx-122. Publish host port 8081 to container port 8080 and mount the host directory /home/carol/site at /opt/app-root/src so that SELinux allows the container to use it. Configure it as the systemd user service container-site.service (podman generate systemd --new), and make sure it starts at boot even when carol is not logged in.
 SETUP: dnf config-manager --add-repo http://repo.example.com/AppStream
 useradd carol

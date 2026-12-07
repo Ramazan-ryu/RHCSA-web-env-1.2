@@ -21,7 +21,7 @@ Load your own questions, solve them in a Red Hat terminal emulator, and the trai
 
 | | |
 |---|---|
-| 🎯 **Exam practice** | Pick **RHCSA 9** or **RHCSA 10**, then a variant (**A–E**, and **F** for RHCSA 10 — a real-world mock exam; or Random, which avoids the last one you did). Study mode (hints and solutions) or exam mode (an adjustable countdown; hints/solutions hidden until you finish). A results screen shows a learning score and which objectives to review. Attempts resume after a reload. The two tracks really differ: RHCSA 9 adds **containers (rootless podman + systemd)**, **MBR partitions** and **SELinux troubleshooting**; RHCSA 10 has **Flatpak** and **systemd timers** (see the comparison below) |
+| 🎯 **Exam practice** | Pick **RHCSA 9** or **RHCSA 10**, then a variant (**A–E**, and **F** for RHCSA 10 — a real-world mock exam; Random, which avoids the last one you did; or **🔀 Mixed** — a new exam every time, drawn from all variants plus the fitting tasks of four more question files). Study mode (hints and solutions) or exam mode (an adjustable countdown; hints/solutions hidden until you finish). A results screen shows a learning score and which objectives to review. Attempts resume after a reload. The two tracks really differ: RHCSA 9 adds **containers (rootless podman + systemd)**, **MBR partitions** and **SELinux troubleshooting**; RHCSA 10 has **Flatpak** and **systemd timers** (see the comparison below) |
 | 💻 **Terminal in the browser** | A Bash-like shell over a virtual RHEL 10 filesystem: pipes `\|`, redirects `>` `>>` `2>`, `&&` `\|\|` `;`, globs `*`, variables `$HOME` `$?`, history ↑/↓, context-aware **Tab** completion (Tab Tab — list of options; on phones — Tab ↑ ↓ buttons) |
 | ✅ **Auto-grading** | After you solve a task, press "Check": the trainer inspects the *system state* (users, permissions, ACLs, cron, disks, LVM, swap, mounts, SELinux, services, firewall, etc.), not the commands you typed |
 | 💡 **Error feedback** | When a check fails you get a specific hint under each ✗ ("group exists, but the setgid bit is missing", "LV is 190M, expected 280–320M — did you forget `-r`?"); risky steps raise an "are you sure?" warning; actions are logged — `journalctl`, `tail /var/log/messages` |
@@ -57,11 +57,12 @@ xdg-open index.html      # or just open the file in a browser
 The start screen offers two tracks and a set of session settings:
 
 1. **Choose a version** — **RHCSA 9** or **RHCSA 10** (two cards).
-2. **Choose a variant** — **A, B, C, D or E** (RHCSA 10 also has **F**), or **Random**. Each
+2. **Choose a variant** — **🔀 Mixed**, **A, B, C, D or E** (RHCSA 10 also has **F**), or **Random**. Each
    version has **5 full variants** — **27 tasks** each for RHCSA 9, **24–25 tasks** each for
    RHCSA 10 — balanced across the objective groups of that version; they
    differ in the actual tasks and wording, not just order. RHCSA 10 additionally includes
    **variant F**, a real-world mock exam of 21 tasks. Random avoids the variant you did last.
+   **Mixed** builds a new exam every time (see below).
 3. **Settings:**
    - **Study** (hints + model solutions available) or **Exam** (hints, solutions and per-check
      breakdowns stay hidden until you finish — you just get pass/fail while you work).
@@ -76,6 +77,41 @@ During an attempt the header shows the version, variant, progress and (in exam m
 countdown. Each task card shows its objective, a difficulty tag and an estimated time, plus
 **Hint**, **Next unsolved**, and study-mode **category / difficulty filters**. The **results**
 screen shows a per-objective breakdown and the topics worth reviewing.
+
+### 🔀 Mixed exam
+
+**Mixed** draws a fresh set of tasks every time you start or retry. The pool for a version holds:
+
+- every auto-checked task from that version's variants;
+- auto-checked tasks from four extra files that fit that version's exam:
+  [`rhcsa-ex200-current.txt`](questions/rhcsa-ex200-current.txt),
+  [`rhcsa-objectives-24.txt`](questions/rhcsa-objectives-24.txt),
+  [`rhcsa-sample-30.txt`](questions/rhcsa-sample-30.txt) and
+  [`rhcsa-exam-111.txt`](questions/rhcsa-exam-111.txt).
+
+That is 191 tasks for RHCSA 9 and 191 for RHCSA 10.
+
+A mix has the length and objective balance of a real variant: a full variant is picked as a
+template, and for every objective the same number of tasks is drawn at random from the pool.
+That gives **27 tasks for RHCSA 9** (always including 2 container tasks) and **24–25 for
+RHCSA 10**.
+
+- **Tasks taken from the extra files.** A task is used only if the trainer can check it
+  automatically. Duplicates that check the same end state are dropped, keeping the
+  best-worded copy. Each task is tagged with its objective.
+- **Version rules.** The extras follow the same split as the variants:
+  - **set-GID collaboration directories** are used only in RHCSA 9 (5 tasks);
+  - **Flatpak** is used only in RHCSA 10 (1 task);
+  - everything else is shared.
+  Containers (RHCSA 9) come only from the variants.
+- **Left out:**
+  - multiple-choice and self-check items;
+  - the RHEL 6/7-era tasks in `rhcsa-exam-111.txt` (LDAP clients with `authconfig`, kernel updates with GRUB legacy, `iptables` and the like);
+  - `rhcsa-sample-30.txt` #1 (asks for a full network setup but checks only the hostname);
+  - `rhcsa-sample-30.txt` #10 (needs a file downloaded from a web server).
+
+A mixed attempt behaves like any other: study or exam mode, timer, resume after reload,
+results and history (shown as "Mix").
 
 > [!IMPORTANT]
 > **About the score and the objectives.** The percentage on the results screen is a **learning

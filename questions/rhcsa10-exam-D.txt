@@ -300,7 +300,7 @@ HINT: Write "%GROUP ALL=(ALL) ALL" into /etc/sudoers.d/GROUP and chmod 440 it.
 LEVEL: med
 TIME: 8
 
-Question X of Y
+Question 25 of 25
 Deploy, configure, and maintain systems. The script /usr/local/bin/health.sh already exists. Schedule it with systemd instead of cron: create health.service (Type=oneshot) that runs the script and health.timer with OnBootSec=15min and OnUnitActiveSec=1h so that it runs 15 minutes after boot and then every hour. The timer must be active now and after a reboot.
 SETUP: echo '#!/bin/bash' > /usr/local/bin/health.sh
 echo 'echo "health ran" >> /var/log/health.log' >> /usr/local/bin/health.sh

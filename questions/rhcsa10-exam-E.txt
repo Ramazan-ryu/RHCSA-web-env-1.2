@@ -21,7 +21,7 @@ HINT: tar czf creates a gzip archive; name the file last argument first.
 LEVEL: easy
 TIME: 5
 
-Question X of Y
+Question 3 of 24
 Deploy, configure, and maintain systems. The script /usr/local/bin/report.sh already exists. Schedule it with systemd instead of cron: create report.service (Type=oneshot) that runs the script and report.timer with OnCalendar=*-*-* 02:30:00 and Persistent=true so that it runs every day at 02:30 and catches up on a run missed while the machine was off. The timer must be active now and after a reboot.
 SETUP: echo '#!/bin/bash' > /usr/local/bin/report.sh
 echo 'echo "report ran" >> /var/log/report.log' >> /usr/local/bin/report.sh
