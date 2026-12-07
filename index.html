@@ -1176,26 +1176,119 @@ function installUsr(){for(const d of USR_DIRS)mkdirP(d);
   for(const [p,to] of Object.entries(USR_LINKS)){if(lookup(p,false))continue;mkdirP(dirname(p));put(p,{t:'l',to,m:0o777,u:0,g:0,mt:now()})}
   for(const [dir,f] of manStubs()){mkdirP(dir);if(!lookup(dir+'/'+f,false))put(dir+'/'+f,mkf('',0o644,0,0))}
   for(const pk of ['bash','coreutils','openssh','sudo','systemd','firewalld','NetworkManager','dnf','vim-minimal'])mkdirP('/usr/share/doc/'+pk)}
+/* ---------- default /var and /run (RHEL layout, trimmed to what a lab box has) ----------
+   /var/run, /var/lock are links into /run; /var/log/journal is NOT created (journald keeps the
+   journal in /run/log/journal until Storage=persistent / mkdir /var/log/journal). */
+const BOOT_ID='9d2c41e07b5a4f6e8c13a7d0e5f2b641';
+const VAR_LINKS={'/var/run':'../run','/var/lock':'../run/lock','/var/mail':'spool/mail'};
+/* [path, mode, uid, gid] — uid/gid 0 unless given; 2 = daemon, 12 = mail, 22 = utmp */
+const VAR_DIRS=[['/var/account'],['/var/adm'],['/var/cache'],['/var/cache/app-info'],['/var/cache/app-info/icons'],['/var/cache/app-info/xmls'],['/var/cache/bpf',0o700],
+  ['/var/cache/cloud-what',0o700],['/var/cache/dnf'],['/var/cache/fwupd'],['/var/cache/ldconfig',0o700],['/var/cache/man'],['/var/cache/private',0o700],['/var/cache/realmd',0o700],
+  ['/var/crash'],['/var/db'],['/var/db/sudo',0o711],['/var/db/sudo/lectured',0o700],['/var/empty'],['/var/ftp'],['/var/games'],['/var/kerberos'],['/var/kerberos/krb5'],['/var/kerberos/krb5/user'],
+  ['/var/lib'],['/var/lib/alternatives'],['/var/lib/chrony'],['/var/lib/dnf'],['/var/lib/logrotate'],['/var/lib/misc'],['/var/lib/NetworkManager',0o700],['/var/lib/polkit-1',0o700],
+  ['/var/lib/private',0o700],['/var/lib/rpm'],['/var/lib/rsyslog',0o700],['/var/lib/selinux'],['/var/lib/sss'],['/var/lib/systemd'],['/var/lib/systemd/catalog'],['/var/lib/systemd/coredump'],
+  ['/var/lib/systemd/timers'],['/var/lib/tuned'],['/var/lib/xfsdump'],['/var/local'],
+  ['/var/log'],['/var/log/anaconda',0o700],['/var/log/chrony'],['/var/log/insights-client',0o700],['/var/log/private',0o700],['/var/log/qemu-ga',0o750],['/var/log/rhsm',0o755],
+  ['/var/log/samba',0o700],['/var/log/samba/old',0o700],['/var/log/sssd',0o750],['/var/log/tuned'],
+  ['/var/nis'],['/var/opt'],['/var/preserve'],
+  ['/var/spool'],['/var/spool/anacron'],['/var/spool/at',0o700,2,2],['/var/spool/at/spool',0o700,2,2],['/var/spool/cron',0o700],['/var/spool/cups',0o710],['/var/spool/cups/tmp',0o1770],
+  ['/var/spool/lpd'],['/var/spool/mail',0o775,0,12],['/var/spool/plymouth',0o700],['/var/spool/rhsm'],['/var/spool/rhsm/debug'],
+  ['/var/tmp',0o1777],['/var/yp'],
+  ...['chronyd','dbus-broker','polkit','systemd-logind'].flatMap((s,i)=>{const d=`/var/tmp/systemd-private-${BOOT_ID}-${s}.service-${['Enzcux','662E0V','Fiakfs','ioUcom'][i]}`;return [[d,0o700],[d+'/tmp',0o1777]]}),
+  /* /run is a tmpfs: what the running services leave there */
+  ['/run'],['/run/blkid'],['/run/chrony',0o750],['/run/console',0o755],['/run/credentials',0o755],['/run/cryptsetup',0o700],['/run/dbus'],['/run/faillock'],['/run/firewalld',0o750],
+  ['/run/lock'],['/run/lock/lockdev',0o775],['/run/lock/lvm',0o700],['/run/lock/subsys'],['/run/log'],['/run/log/journal',0o2755],['/run/lvm',0o700],['/run/media'],['/run/mount'],
+  ['/run/NetworkManager'],['/run/NetworkManager/conf.d'],['/run/NetworkManager/devices'],['/run/rhsm'],['/run/sepermit'],['/run/setrans'],['/run/sssd'],['/run/sudo',0o711],['/run/sudo/ts',0o700],
+  ['/run/systemd'],['/run/systemd/ask-password'],['/run/systemd/generator'],['/run/systemd/journal'],['/run/systemd/seats'],['/run/systemd/sessions'],['/run/systemd/system'],
+  ['/run/systemd/transient'],['/run/systemd/users'],['/run/tmpfiles.d'],['/run/tuned'],['/run/udev'],['/run/udev/data'],['/run/udev/links'],['/run/udev/tags'],['/run/udev/watch'],
+  ['/run/user',0o755],['/run/user/0',0o700]];
+/* sockets and FIFOs: [path, 's'|'p', mode] */
+const RUN_NODES=[['/run/dbus/system_bus_socket','s',0o666],['/run/initctl','p',0o600],['/run/systemd/journal/dev-log','s',0o666],['/run/systemd/journal/socket','s',0o666],
+  ['/run/systemd/journal/stdout','s',0o666],['/run/systemd/notify','s',0o777],['/run/systemd/private','s',0o777],['/run/udev/control','s',0o600],['/run/chrony/chronyd.sock','s',0o660],
+  ['/run/lvm/lvmpolld.socket','s',0o600]];
+/* [path, text or (t)=>text, mode, uid, gid]; t gives boot-relative timestamps */
+const VAR_FILES=[
+  ['/var/account/pacct','',0o600],
+  ['/var/cache/dnf/expired_repos.json','[]',0o644],['/var/cache/dnf/packages.db','',0o644],['/var/cache/dnf/tempfiles.json','{"files": []}',0o644],['/var/cache/dnf/last_makecache','',0o644],
+  ['/var/cache/ldconfig/aux-cache','',0o600],
+  ['/var/lib/dnf/history.sqlite','',0o644],['/var/lib/rpm/rpmdb.sqlite','',0o644],['/var/lib/systemd/random-seed','',0o600],['/var/lib/rsyslog/imjournal.state','',0o600],
+  ['/var/lib/logrotate/logrotate.status',t=>'logrotate state -- version 2\n'+['/var/log/messages','/var/log/secure','/var/log/cron','/var/log/maillog','/var/log/spooler','/var/log/boot.log','/var/log/btmp','/var/log/hawkey.log','/var/log/dnf.log','/var/log/dnf.librepo.log','/var/log/dnf.rpm.log','/var/log/chrony/*.log','/var/log/wtmp'].map(f=>`"${f}" ${t.rotD}-0:0:0`).join('\n')+'\n',0o644],
+  ['/var/lib/NetworkManager/NetworkManager.state','[main]\nNetworkingEnabled=true\nWirelessEnabled=true\nWWANEnabled=true\n',0o644],
+  ['/var/lib/NetworkManager/secret_key','',0o600],['/var/lib/tuned/ppd_base_profile','throughput-performance\n',0o644],
+  ['/var/log/btmp','',0o660,0,22],['/var/log/lastlog','',0o664,0,22],['/var/log/wtmp','',0o664,0,22],['/var/log/maillog','',0o600],['/var/log/spooler','',0o600],['/var/log/firewalld','',0o640],
+  ['/var/log/messages',t=>[[0,'kernel','Booting Linux on physical CPU 0x0000000000 [0x410fd083]'],[0,'kernel','Linux version '+t.kver+' (mockbuild@x86-64-01.build.eng.rdu2.redhat.com) #1 SMP PREEMPT_DYNAMIC'],
+    [1,'kernel','XFS (dm-0): Mounting V5 Filesystem'],[1,'kernel','XFS (dm-0): Ending clean mount'],[2,'systemd[1]','Started Journal Service.'],[3,'kernel','Adding 2097148k swap on /dev/mapper/rhel-swap.  Priority:-2 extents:1 across:2097148k'],
+    [4,'systemd[1]','Starting firewalld - dynamic firewall daemon...'],[5,'systemd[1]','Started firewalld - dynamic firewall daemon.'],[5,'NetworkManager[812]','<info>  NetworkManager (version 1.46.0-4.el9) is starting... (boot:'+BOOT_ID.slice(0,8)+'-…)'],
+    [6,'chronyd[780]','chronyd version 4.5 starting (+CMDMON +NTP +REFCLOCK +RTC +PRIVDROP +SCFILTER +SIGND +ASYNCDNS +NTS +SECHASH +IPV6 +DEBUG)'],[7,'systemd[1]','Started OpenSSH server daemon.'],
+    [8,'systemd[1]','Started Command Scheduler.'],[9,'systemd[1]','Reached target Multi-User System.'],[10,'systemd[1]','Startup finished in 1.481s (kernel) + 2.902s (initrd) + 9.413s (userspace) = 13.797s.'],
+    [12,'systemd-logind[790]','New session 1 of user root.'],[12,'systemd[1]','Started Session 1 of User root.']].map(([s,u,m])=>`${t.ts(s)} ${t.host} ${u}: ${m}`).join('\n')+'\n',0o600],
+  ['/var/log/secure',t=>[[7,'sshd[1012]','Server listening on 0.0.0.0 port 22.'],[7,'sshd[1012]','Server listening on :: port 22.'],
+    [12,'login[1290]','pam_unix(login:session): session opened for user root(uid=0) by LOGIN(uid=0)'],[12,'systemd[1311]','pam_unix(systemd-user:session): session opened for user root(uid=0) by root(uid=0)'],
+    [12,'login[1290]','ROOT LOGIN ON tty1']].map(([s,u,m])=>`${t.ts(s)} ${t.host} ${u}: ${m}`).join('\n')+'\n',0o600],
+  ['/var/log/cron',t=>[[8,'crond[1015]','(CRON) STARTUP (1.5.7)'],[8,'crond[1015]','(CRON) INFO (Syslog will be used instead of sendmail.)'],[8,'crond[1015]','(CRON) INFO (RANDOM_DELAY will be scaled with factor 22% if used.)'],
+    [8,'crond[1015]','(CRON) INFO (running with inotify support)']].map(([s,u,m])=>`${t.ts(s)} ${t.host} ${u}: ${m}`).join('\n')+'\n',0o600],
+  ['/var/log/boot.log',()=>['Starting systemd-journald.service - Journal Service...','Mounting boot.mount - /boot...','Mounted boot.mount - /boot.','Reached target local-fs.target - Local File Systems.',
+    'Starting auditd.service - Security Auditing Service...','Started auditd.service - Security Auditing Service.','Started NetworkManager.service - Network Manager.','Reached target network.target - Network.',
+    'Started sshd.service - OpenSSH server daemon.','Started crond.service - Command Scheduler.','Started chronyd.service - NTP client/server.','Reached target multi-user.target - Multi-User System.']
+    .map(m=>(/^(Starting|Mounting)/.test(m)?'         ':'[  OK  ] ')+m).join('\n')+'\n',0o600],
+  ['/var/log/dnf.log',t=>[['INFO','--- logging initialized ---'],['DDEBUG','timer: config: 3 ms'],['DEBUG','Loaded plugins: builddep, changelog, config-manager, copr, debug, debuginfo-install, download, generate_completion_cache, groups-manager, needs-restarting, playground, repoclosure, repodiff, repograph, repomanage, reposync, system-upgrade'],
+    ['DEBUG','DNF version: 4.14.0'],['DDEBUG','Command: dnf makecache --timer '],['DDEBUG','Installroot: /'],['DDEBUG','Releasever: 9'],['DEBUG','cachedir: /var/cache/dnf'],['DDEBUG','Base command: makecache'],
+    ['DEBUG','Making cache files for all metadata files.'],['INFO','There are no enabled repositories in "/etc/yum.repos.d", "/etc/yum/repos.d", "/etc/distro.repos.d".'],['DDEBUG','Cleaning up.']]
+    .map(([l,m])=>`${t.iso(20)} ${l} ${m}`).join('\n')+'\n',0o644],
+  ['/var/log/dnf.librepo.log',t=>`${t.iso(20)} INFO --- logging initialized ---\n`,0o644],['/var/log/dnf.rpm.log',t=>`${t.iso(20)} INFO --- logging initialized ---\n`,0o644],
+  ['/var/log/hawkey.log',t=>`${t.iso(20)} INFO === Started libdnf-0.69.0 ===\n`,0o644],
+  ['/var/log/tuned/tuned.log',t=>`${t.iso(5,1)} INFO     tuned.daemon.application: TuneD: 2.22.1, kernel: ${t.kver}\n${t.iso(5,1)} INFO     tuned.daemon.daemon: using 'virtual-guest' profile\n`,0o644],
+  ['/var/log/rhsm/rhsm.log','',0o644],['/var/log/rhsm/rhsmcertd.log','',0o644],
+  ['/var/log/anaconda/anaconda.log',t=>`${t.clk(-30)},104 INF main: /sbin/anaconda 34.25.4.9-1.el9\n${t.clk(-30)},109 INF main: Parsing kickstart: /run/install/ks.cfg\n${t.clk(-12)},877 INF threading: Thread Done: AnaInstallThread (140019563898432)\n`,0o600],
+  ...['dbus.log','journal.log','lvm.log','packaging.log','program.log','storage.log','syslog','dnf.librepo.log','hawkey.log'].map(f=>['/var/log/anaconda/'+f,'',0o600]),
+  ['/var/spool/anacron/cron.daily',t=>t.ymd+'\n',0o600],['/var/spool/anacron/cron.weekly',t=>t.ymd+'\n',0o600],['/var/spool/anacron/cron.monthly',t=>t.ymd+'\n',0o600],
+  ['/var/spool/at/.SEQ','',0o600,2,2],
+  /* /run */
+  ['/run/atd.pid','1018\n'],['/run/auditd.pid','702\n'],['/run/crond.pid','1015\n'],['/run/sshd.pid','1012\n'],['/run/rsyslogd.pid','1003\n'],['/run/chrony/chronyd.pid','780\n'],
+  ['/run/tuned/tuned.pid','1001\n'],['/run/utmp','',0o664,0,22],['/run/blkid/blkid.tab',''],['/run/mount/utab',''],['/run/cron.reboot',''],['/run/lvm/hints','',0o600],
+  ['/run/NetworkManager/resolv.conf','# Generated by NetworkManager\nnameserver 192.168.10.1\n'],['/run/NetworkManager/no-stub-resolv.conf','# Generated by NetworkManager\nnameserver 192.168.10.1\n'],
+  ['/run/tmpfiles.d/static-nodes.conf','c! /dev/fuse 0600 - - - 10:229\nc! /dev/cuse 0600 - - - 10:203\nc! /dev/btrfs-control 0600 - - - 10:234\nc! /dev/loop-control 0600 - - - 10:237\nc! /dev/net/tun 0666 - - - 10:200\nc! /dev/vhost-net 0666 - - - 10:238\n'],
+  ['/run/systemd/seats/seat0','# This is private data. Do not parse.\nIS_SEAT0=1\nCAN_MULTI_SESSION=1\nCAN_TTY=1\nCAN_GRAPHICAL=0\nACTIVE=1\nSESSIONS=1\nUIDS=0\n'],
+  ['/run/systemd/sessions/1','# This is private data. Do not parse.\nUID=0\nUSER=root\nACTIVE=1\nIS_DISPLAY=1\nSTATE=active\nREMOTE=0\nTYPE=tty\nCLASS=user\nSCOPE=session-1.scope\nTTY=/dev/tty1\nSERVICE=login\nSEAT=seat0\n'],
+  ['/run/systemd/users/0','# This is private data. Do not parse.\nNAME=root\nSTATE=active\nSTOPPING=no\nRUNTIME=/run/user/0\nSERVICE_JOB=\nDISPLAY=1\nREALTIME=0\nMONOTONIC=0\nSESSIONS=1\nSEATS=seat0\nACTIVE_SESSIONS=1\n'],
+  ['/run/systemd/transient/session-1.scope','# This is a transient unit file, created programmatically via the systemd API. Do not edit.\n[Scope]\nSlice=user-0.slice\n\n[Unit]\nDescription=Session 1 of User root\nWants=user-runtime-dir@0.service\nWants=user@0.service\nAfter=systemd-logind.service\nAfter=systemd-user-sessions.service\nAfter=user-runtime-dir@0.service\nAfter=user@0.service\nRequiresMountsFor=/root\n\n[Scope]\nSendSIGHUP=yes\nTasksMax=infinity\n']];
+/* boot-relative clock for the default logs: boot happened ~40 minutes before the environment was reset */
+function varClock(){const B=Date.now()-40*60e3,d=new Date(B),P=v=>String(v).padStart(2,'0'),M=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const at=s=>new Date(B+s*1e3),hms=z=>`${P(z.getHours())}:${P(z.getMinutes())}:${P(z.getSeconds())}`,r=new Date(B-7*864e5);
+  return {host:'server1',kver:(typeof KVER!=='undefined'?KVER:''),ymd:`${d.getFullYear()}${P(d.getMonth()+1)}${P(d.getDate())}`,rotD:`${r.getFullYear()}-${r.getMonth()+1}-${r.getDate()}`,
+    ts:s=>{const z=at(s);return `${M[z.getMonth()]} ${String(z.getDate()).padStart(2)} ${hms(z)}`},
+    iso:(s,sp)=>{const z=at(s);const D=`${z.getFullYear()}-${P(z.getMonth()+1)}-${P(z.getDate())}`;return sp?`${D} ${hms(z)},${String(z.getMilliseconds()).padStart(3,'0')}`:`${D}T${hms(z)}+0000`},
+    clk:m=>hms(new Date(B+m*60e3))}}
+const MID=()=>String((ETC_FILES['/etc/machine-id']||['0'])[0]).trim();
+/* fresh: reset the attributes of directories the base skeleton already made; otherwise add only what is missing */
+function installVar(fresh){const t=varClock(),own=(n,m,u,g)=>{n.m=m;n.u=u||0;n.g=g||0};
+  for(const [p,m,u,g] of [...VAR_DIRS,['/run/log/journal/'+MID(),0o2755]]){const had=lookup(p,false);if(had&&!fresh)continue;if(!had){mkdirP(dirname(p));put(p,mkd(m||0o755,u||0,g||0))}else if(had.t==='d')own(had,m||0o755,u,g)}
+  for(const [p,to] of Object.entries(VAR_LINKS))if(!lookup(p,false))put(p,{t:'l',to,m:0o777,u:0,g:0,mt:now()});
+  for(const [p,ty,m] of [...RUN_NODES,['/run/log/journal/'+MID()+'/system.journal','f',0o640]])if(!lookup(p,false)){mkdirP(dirname(p));put(p,ty==='f'?mkf('',m,0,0):{t:'f',m,u:0,g:0,d:'',dev:ty,mt:now()})}
+  for(const [p,d,m,u,g] of VAR_FILES){if(lookup(p,false))continue;mkdirP(dirname(p));put(p,mkf(typeof d==='function'?d(t):d,m===undefined?0o644:m,u||0,g||0))}
+  const rot=t.ymd&&new Date(Date.now()-7*864e5),R=rot?`${rot.getFullYear()}${String(rot.getMonth()+1).padStart(2,'0')}${String(rot.getDate()).padStart(2,'0')}`:'';
+  for(const f of ['messages','secure','cron','maillog','spooler','boot.log','btmp','hawkey.log']){const p='/var/log/'+f+'-'+R;if(fresh&&!lookup(p,false))put(p,mkf('',f==='btmp'?0o660:f==='hawkey.log'?0o644:0o600,0,f==='btmp'?22:0))}}
 /* A save made by an older version of the app holds the default tree of that version: add the defaults
    it lacks (never replacing or re-creating what is there), once — the next save records FS_VER. */
-const FS_VER=2;
+const FS_VER=3;
 function fsUpgrade(){const add=(p,node)=>{if(lookup(p,false))return;mkdirP(dirname(p));put(p,node)};
   for(const d of ETC_DIRS)mkdirP(d);
   for(const [p,[d,m]] of Object.entries(ETC_FILES))add(p,mkf(d,m===undefined?0o644:m,0,0));
   for(const [p,to] of Object.entries(ETC_LINKS))add(p,{t:'l',to,m:0o777,u:0,g:0,mt:now()});
   for(const [p,k,m] of [['/etc/gshadow','gshadow',0],['/etc/subuid','subid',0o644],['/etc/subgid','subid',0o644],['/etc/selinux/targeted/contexts/files/file_contexts.local','fclocal',0o644],['/etc/firewalld/zones/public.xml','zone',0o644],['/etc/NetworkManager/system-connections/eth0.nmconnection','nmconn',0o600]])add(p,{t:'f',m,u:0,g:0,gen:k,mt:now()});
-  installUsr();
+  installUsr();installVar(false);
+  for(const [n,gid] of [['mail',12],['utmp',22]])if(!groups.some(g=>g.n===n||g.gid===gid))groups.push({n,gid,m:[]});groups.sort((a,b)=>a.gid-b.gid);
   (function w(n,p){if(!n.ctx){n.ctx=policyCtx(p);n.sys=1}if(n.t==='d')for(const k in n.c)w(n.c[k],(p==='/'?'':p)+'/'+k)})(fs,'/')}
 /* Auto-saves keep a copy of the whole tree; default file texts are stored by reference instead. */
 const defHash=s=>{let h=0x811c9dc5;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return (h>>>0).toString(36)+'.'+s.length};
 let DEF_TEXT=null;
-function defTexts(){if(!DEF_TEXT){DEF_TEXT=new Map();for(const v of [...Object.values(ETC_FILES).map(x=>x[0]),...Object.values(USR_FILES).map(x=>x[0]),...Object.values(SYS_UNITS)])if(typeof v==='string'&&v.length>=48)DEF_TEXT.set(v,defHash(v))
+function defTexts(){if(!DEF_TEXT){DEF_TEXT=new Map();for(const v of [...Object.values(ETC_FILES).map(x=>x[0]),...Object.values(USR_FILES).map(x=>x[0]),...VAR_FILES.map(x=>x[1]),...Object.values(SYS_UNITS)])if(typeof v==='string'&&v.length>=48)DEF_TEXT.set(v,defHash(v))
   DEF_TEXT.byHash=new Map([...DEF_TEXT].map(([v,h])=>[h,v]))}return DEF_TEXT}
 /* swap pristine default texts for {dk:hash}; returns an undo function */
 function fsDehydrate(root){const D=defTexts(),done=[];(function w(n){if(n.t==='d'){for(const k in n.c)w(n.c[k])}else if(n.t==='f'&&typeof n.d==='string'&&D.has(n.d)){done.push([n,n.d]);n.dk=D.get(n.d);delete n.d}})(root);
   return ()=>{for(const [n,d] of done){n.d=d;delete n.dk}}}
 function fsHydrate(root){const B=defTexts().byHash;(function w(n,p){if(n.t==='d'){for(const k in n.c)w(n.c[k],(p==='/'?'':p)+'/'+k)}else if(n.dk!==undefined){
-  const cur=(ETC_FILES[p]||USR_FILES[p]||[])[0];n.d=B.get(n.dk)??(typeof cur==='string'?cur:'');delete n.dk}})(root,'/')}
+  const vf=VAR_FILES.find(v=>v[0]===p),cur=(ETC_FILES[p]||USR_FILES[p]||(vf&&[vf[1]])||[])[0];n.d=B.get(n.dk)??(typeof cur==='string'?cur:'');delete n.dk}})(root,'/')}
 /* files whose content follows the simulated state */
 Object.assign(GEN,{
   gshadow:()=>groups.map(g=>`${g.n}:!::${g.m.join(',')}`).join('\n')+'\n',
@@ -1218,7 +1311,7 @@ function installEtc(){for(const d of ETC_DIRS)mkdirP(d);
 function resetEnv(){
   euName='root';suStack=[];
   users=[{n:'root',uid:0,gid:0,home:'/root',sh:'/bin/bash',pw:'$6$x'},{n:'bin',uid:1,gid:1,home:'/bin',sh:'/sbin/nologin'},{n:'daemon',uid:2,gid:2,home:'/sbin',sh:'/sbin/nologin'},{n:'nobody',uid:65534,gid:65534,home:'/',sh:'/sbin/nologin'}];
-  groups=[{n:'root',gid:0,m:[]},{n:'bin',gid:1,m:[]},{n:'daemon',gid:2,m:[]},{n:'tty',gid:5,m:[]},{n:'disk',gid:6,m:[]},{n:'wheel',gid:10,m:[]},{n:'users',gid:100,m:[]},{n:'nobody',gid:65534,m:[]}];
+  groups=[{n:'root',gid:0,m:[]},{n:'bin',gid:1,m:[]},{n:'daemon',gid:2,m:[]},{n:'tty',gid:5,m:[]},{n:'disk',gid:6,m:[]},{n:'wheel',gid:10,m:[]},{n:'mail',gid:12,m:[]},{n:'utmp',gid:22,m:[]},{n:'users',gid:100,m:[]},{n:'nobody',gid:65534,m:[]}];
   hostName='server1.example.com';fs=mkd();
   for(const p of ['bin','boot','dev','etc','etc/skel','etc/ssh','home','mnt','opt','proc','root','run','srv','tmp','usr','usr/bin','usr/sbin','usr/share','usr/share/dict','usr/share/doc','usr/local','usr/local/bin','usr/local/sbin','usr/local/etc','usr/local/lib','usr/local/share','var','var/log','var/tmp','var/spool','var/spool/mail'])put('/'+p,mkd());
   fs.c.root.m=0o550;fs.c.tmp.m=0o1777;fs.c.var.c.tmp.m=0o1777;
@@ -1239,7 +1332,6 @@ function resetEnv(){
   put('/usr/local/bin/hello',mkf('#!/bin/bash\necho "hello from /usr/local"\n',0o755));
   put('/usr/local/etc/app.conf',mkf('# local application config\nmode=production\nport=8080\n'));
   put('/usr/local/share/README',mkf('Files under /usr/local are not managed by the package manager.\n'));
-  put('/var/log/messages',mkf('Dec  4 09:12:01 server1 systemd[1]: Started Session 1 of User root.\nDec  4 09:13:44 server1 sshd[1201]: Accepted password for root from 192.168.10.1\nDec  4 09:20:10 server1 kernel: XFS (dm-0): Ending clean mount\n',0o600));
   put('/etc/yum.repos.d',mkd());put('/var/spool/cron',mkd(0o700));
   put('/etc/chrony.conf',mkf('# Use public servers from the pool.ntp.org project.\npool 2.rhel.pool.ntp.org iburst\ndriftfile /var/lib/chrony/drift\nmakestep 1.0 3\nrtcsync\n'));
   put('/etc/sudoers',mkf('## sudoers\nroot    ALL=(ALL)       ALL\n%wheel  ALL=(ALL)       ALL\n\n## Read drop-in files from /etc/sudoers.d\n#includedir /etc/sudoers.d\n',0o440));put('/etc/sudoers.d',mkd(0o750));
@@ -1275,7 +1367,7 @@ function resetEnv(){
     mounts:[{dev:'/dev/mapper/rhel-root',src:'/dev/mapper/rhel-root',target:'/',fstype:'xfs',opts:'defaults',size:16*GIB},
             {dev:'/dev/vda1',src:'/dev/vda1',target:'/boot',fstype:'xfs',opts:'defaults',size:1*GIB}]};
   for(const k of Object.keys(C))if(!BUILTIN.includes(k))put('/usr/bin/'+k,mkf('',0o755));
-  installEtc();installUsr();installDev();
+  installEtc();installUsr();installVar(true);installDev();
   stampPolicy('/',fs);
   cwd='/root';oldpwd='/root';lastCode=0}
 
@@ -1395,7 +1487,7 @@ const fdate=t=>{const d=new Date(t);return `${MON[d.getMonth()]} ${String(d.getD
 const sizeOf=n=>n.t==='d'?4096:n.t==='l'?n.to.length:content(n).length;
 const human=b=>b<1024?String(b):b<1048576?(b/1024).toFixed(1).replace(/\.0$/,'')+'K':(b/1048576).toFixed(1)+'M';
 function longRows(items,h,Z){
-  const rows=items.map(([nm,n])=>[modeStr(n),String(n.t==='d'?2+Object.values(n.c).filter(c=>c.t==='d').length:1),uname(n.u),gname(n.g),n.dev?n.maj+', '+String(n.min).padStart(3):h?human(sizeOf(n)):String(sizeOf(n)),fdate(n.mt),nm+(n.t==='l'?' -> '+n.to:''),Z?ctxStr(n)+' ':'']);
+  const rows=items.map(([nm,n])=>[modeStr(n),String(n.t==='d'?2+Object.values(n.c).filter(c=>c.t==='d').length:1),uname(n.u),gname(n.g),n.dev&&n.maj!==undefined?n.maj+', '+String(n.min).padStart(3):h?human(sizeOf(n)):String(sizeOf(n)),fdate(n.mt),nm+(n.t==='l'?' -> '+n.to:''),Z?ctxStr(n)+' ':'']);
   const w=[1,2,3,4].map(i=>Math.max(0,...rows.map(r=>r[i].length)));
   return rows.map(r=>`${r[0]} ${r[1].padStart(w[0])} ${r[2].padEnd(w[1])} ${r[3].padEnd(w[2])} ${r[7]}${r[4].padStart(w[3])} ${r[5]} ${r[6]}`).join('\n')}
 function walk(n,fn){fn(n);if(n.t==='d')for(const k in n.c){const c=n.c[k];if(c.t!=='l')walk(c,fn)}}
@@ -1411,7 +1503,7 @@ function nOpt(a){let n='10';const rest=[];for(let i=0;i<a.length;i++){const s=a[
 function srcs(files,x,cmd){if(!files.length)return [['',x.in]];const out=[];
   for(const p of files){try{const d=readArg(p,cmd);out.push([p,d===null?x.in:d])}catch(e){x.e(e.message)}}return out}
 function nextId(list,key,min=1000){const s=new Set(list.map(i=>i[key]));let v=min;while(s.has(v))v++;return v}
-function fileType(n){return n.dev==='b'?'block special file':n.dev==='c'?'character special file':n.t==='d'?'directory':n.t==='l'?'symbolic link':content(n).length?'regular file':'regular empty file'}
+function fileType(n){return n.dev==='b'?'block special file':n.dev==='c'?'character special file':n.dev==='s'?'socket':n.dev==='p'?'fifo':n.t==='d'?'directory':n.t==='l'?'symbolic link':content(n).length?'regular file':'regular empty file'}
 
 /* ================= commands ================= */
 const C={};
@@ -1536,7 +1628,9 @@ C.useradd=(a,x)=>{const {f,rest}=opts(a,'ugGsdcpekK');const n=rest[0];if(!n)fail
   if(f.e!==undefined&&f.e!==''&&!/^\d{4}-\d{2}-\d{2}$/.test(f.e))fail(`useradd: invalid date '${f.e}'`,3);
   const h=f.d||'/home/'+n,pmax=loginDef('PASS_MAX_DAYS',99999),pmin=loginDef('PASS_MIN_DAYS',0),pwarn=loginDef('PASS_WARN_AGE',7);
   const nu={n,uid,gid,home:h,sh:f.s||'/bin/bash',c:f.c||''};if(pmax!==99999)nu.max=pmax;if(pmin)nu.min=pmin;if(pwarn!==7)nu.warn=pwarn;if(f.e)nu.exp=f.e;users.push(nu);
-  if(!f.M)mkHome(h,uid,gid)};
+  if(!f.M)mkHome(h,uid,gid);
+  const sp=lookup('/var/spool/mail');if(sp&&sp.t==='d'&&!lookup('/var/spool/mail/'+n))put('/var/spool/mail/'+n,mkf('',0o660,uid,(groupBy('mail')||{gid:12}).gid));
+  if(newGroup)logStore(`new group: name=${n}, GID=${gid}`,'useradd');logStore(`new user: name=${n}, UID=${uid}, GID=${gid}, home=${h}, shell=${nu.sh}, from=/dev/pts/0`,'useradd')};
 C.usermod=(a,x)=>{const {f,rest}=opts(a,'ugGsdclef');const n=rest[0];if(!n)fail('Usage: usermod [options] LOGIN',2);const u=users.find(z=>z.n===n);
   if(!u)fail(`usermod: user '${n}' does not exist`,6);
   if(f.G!==undefined){const sup=String(f.G).split(',').filter(Boolean);for(const s of sup)if(!groupBy(s))fail(`usermod: group '${s}' does not exist`,6);
@@ -1610,8 +1704,10 @@ C.id=(a,x)=>{const {f,rest}=opts(a);const u=rest[0]?userBy(rest[0]):EU();if(!u)f
   x.o(`uid=${u.uid}(${u.n}) gid=${u.gid}(${gs[0].n}) groups=${gs.map(g=>`${g.gid}(${g.n})`).join(',')}${rest[0]?'':' context=unconfined_u:unconfined_r:unconfined_t:s0-s0:c0.c1023'}`)};
 C.groups=(a,x)=>{const list=a.length?a:[euName];for(const n of list){const u=users.find(z=>z.n===n);if(!u){x.e(`groups: ‘${n}’: no such user`);continue}x.o((a.length?n+' : ':'')+userGroups(u).map(g=>g.n).join(' '))}};
 C.whoami=(a,x)=>{x.o(euName)};
-C.getent=(a,x)=>{const [db,key]=a;const src={passwd:GEN.passwd,group:GEN.group,shadow:GEN.shadow}[db];if(!src)fail(`Unknown database: ${db||''}`,1);
-  const l=splitLines(src()).filter(s=>!key||s.split(':')[0]===key||s.split(':')[2]===key);if(!l.length)return 2;x.raw(join(l))};
+C.getent=(a,x)=>{const [db,...keys]=a;const src={passwd:GEN.passwd,group:GEN.group,shadow:GEN.shadow}[db];if(!src)fail(`Unknown database: ${db||''}`,1);
+  const all=splitLines(src()).filter(Boolean);if(!keys.length){x.raw(join(all));return 0}
+  const l=[];let miss=0;for(const k of keys){const m=all.find(s=>s.split(':')[0]===k||(db!=='shadow'&&s.split(':')[2]===k));if(m)l.push(m);else miss=1}
+  if(l.length)x.raw(join(l));return miss?2:0};
 
 /* text */
 C.head=(a,x)=>{const {n,rest}=nOpt(a);for(const [,t] of srcs(rest,x,'head')){const l=splitLines(t);x.raw(join(+n<0?l.slice(0,+n):l.slice(0,+n)))}};
@@ -1668,7 +1764,7 @@ C.find=(a,x)=>{let i=0;const paths=[];while(i<a.length&&!a[i].startsWith('-')&&a
       case '!':case '-not':neg=true;continue;
       case '-name':case '-iname':{const r=globRe(v(),t==='-iname'?'i':'');p=(n,path)=>r.test(basename(path));break}
       case '-path':{const r=globRe(v());p=(n,path)=>r.test(path);break}
-      case '-type':{const ty=v();p=n=>ty==='b'||ty==='c'?n.dev===ty:({f:'f',d:'d',l:'l'})[ty]===n.t&&!n.dev;break}
+      case '-type':{const ty=v();p=n=>ty==='b'||ty==='c'||ty==='s'||ty==='p'?n.dev===ty:({f:'f',d:'d',l:'l'})[ty]===n.t&&!n.dev;break}
       case '-user':{const s=v();const u=userBy(s);if(!u)fail(`find: ‘${s}’ is not the name of a known user`);p=n=>n.u===u.uid;break}
       case '-group':{const s=v();const g=groupBy(s);if(!g)fail(`find: ‘${s}’ is not the name of an existing group`);p=n=>n.g===g.gid;break}
       case '-uid':{const s=+v();p=n=>n.u===s;break}
@@ -1701,11 +1797,11 @@ C.stat=(a,x)=>{const {rest}=opts(a);if(!rest.length)fail('stat: missing operand'
     const ts=`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}.000000000 +0400`;
     x.o(`  File: ${p}${n.t==='l'?' -> '+n.to:''}\n  Size: ${String(sizeOf(n)).padEnd(10)}\tBlocks: 8          IO Block: 4096   ${fileType(n)}\nAccess: (${(n.m&0o7777).toString(8).padStart(4,'0')}/${modeStr(n).slice(0,10)})  Uid: (${String(n.u).padStart(5)}/${uname(n.u).padStart(8)})   Gid: (${String(n.g).padStart(5)}/${gname(n.g).padStart(8)})\nContext: unconfined_u:object_r:${n.t==='d'?'default_t':'admin_home_t'}:s0\nAccess: ${ts}\nModify: ${ts}\nChange: ${ts}`)}
   return code};
-C.file=(a,x)=>{for(const p of a){const n=lookup(norm(p),false);x.o(`${p}: ${!n?'cannot open (No such file or directory)':n.t==='l'?'symbolic link to '+n.to:n.dev?(n.dev==='b'?'block':'character')+` special (${n.maj}/${n.min})`:n.t==='d'?'directory':content(n).length?'ASCII text':'empty'}`)}};
-C.tree=(a,x)=>{const {f,rest}=opts(a);const p=rest[0]||'.';const n=lookup(norm(p));if(!n||n.t!=='d')fail(`${p} [error opening dir]`);let D=0,F=0;x.o(p);
-  const rec=(nd,pre)=>{const ks=Object.keys(nd.c).filter(k=>f.a||!k.startsWith('.')).sort();ks.forEach((k,i)=>{const c=nd.c[k],last=i===ks.length-1;
-    x.o(pre+(last?'└── ':'├── ')+k+(c.t==='l'?' -> '+c.to:''));if(c.t==='d'){D++;rec(c,pre+(last?'    ':'│   '))}else F++})};
-  rec(n,'');x.o(`\n${D} director${D===1?'y':'ies'}, ${F} file${F===1?'':'s'}`)};
+C.file=(a,x)=>{for(const p of a){const n=lookup(norm(p),false);x.o(`${p}: ${!n?'cannot open (No such file or directory)':n.t==='l'?'symbolic link to '+n.to:n.dev==='s'?'socket':n.dev==='p'?'fifo (named pipe)':n.dev?(n.dev==='b'?'block':'character')+` special (${n.maj}/${n.min})`:n.t==='d'?'directory':content(n).length?'ASCII text':'empty'}`)}};
+C.tree=(a,x)=>{const {f,rest}=opts(a,'L');const p=rest[0]||'.';const L=f.L!==undefined?parseInt(f.L,10):Infinity;if(f.L!==undefined&&!(L>0))fail('tree: Invalid level, must be greater than 0.',1);const n=lookup(norm(p));if(!n||n.t!=='d')fail(`${p} [error opening dir]`);let D=0,F=0;x.o(p);
+  const rec=(nd,pre,dp=1)=>{if(dp>L)return;const ks=Object.keys(nd.c).filter(k=>(f.a||!k.startsWith('.'))&&(!f.d||nd.c[k].t==='d')).sort();ks.forEach((k,i)=>{const c=nd.c[k],last=i===ks.length-1;
+    x.o(pre+(last?'└── ':'├── ')+k+(c.t==='l'?' -> '+c.to:''));if(c.t==='d'){D++;rec(c,pre+(last?'    ':'│   '),dp+1)}else F++})};
+  rec(n,'');x.o(`\n${D} director${D===1?'y':'ies'}`+(f.d?'':`, ${F} file${F===1?'':'s'}`))};
 
 /* misc */
 C.history=(a,x)=>{if(a[0]==='-c'){hist.length=0;return}hist.forEach((h,i)=>x.o(String(i+1).padStart(5)+'  '+h))};
@@ -2025,7 +2121,9 @@ function fstabLines(){const f=lookup('/etc/fstab');return splitLines(f?content(f
 const fstabSwapLines=()=>fstabLines().filter(e=>e.fstype==='swap');
 /* ---- logging / diagnostics ---- */
 function tstamp(){const d=new Date();return `${MON[d.getMonth()]} ${String(d.getDate()).padStart(2)} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`}
-function logStore(msg,unit,level){unit=unit||'kernel';level=level||'info';jlog.push({t:tstamp(),unit,level,msg});const f=lookup('/var/log/messages');if(f){if(f.gen){f.d=content(f);delete f.gen}f.d=(f.d||'')+`${tstamp()} ${hostName.split('.')[0]} ${unit}: ${msg}\n`}}
+/* rsyslog routing as in /etc/rsyslog.conf: authpriv.* -> secure, cron.* -> cron, everything else -> messages */
+const LOG_SECURE=/^(sshd|su|sudo|useradd|userdel|usermod|groupadd|groupdel|groupmod|passwd|chage|chpasswd|login|polkitd)$/,LOG_CRON=/^(crond|CROND|anacron|crontab)$/;
+function logStore(msg,unit,level){unit=unit||'kernel';level=level||'info';jlog.push({t:tstamp(),unit,level,msg});const base=String(unit).replace(/\[\d+\]$/,''),f=lookup(LOG_SECURE.test(base)?'/var/log/secure':LOG_CRON.test(base)?'/var/log/cron':'/var/log/messages');if(f){if(f.gen){f.d=content(f);delete f.gen}f.d=(f.d||'')+`${tstamp()} ${hostName.split('.')[0]} ${unit}: ${msg}\n`}}
 function warn(msg){print('⚠ '+msg,'warn');logStore(msg,'hint','warning')}
 /* ---- device inspection ---- */
 C.lsblk=(a,x)=>{const out=['NAME                 SIZE TYPE MOUNTPOINTS'];
@@ -2188,9 +2286,10 @@ C.setenforce=(a,x)=>{const v=(a[0]||'').toLowerCase();if(v==='1'||v==='enforcing
 const SE_POLICY=[['/etc/shadow','shadow_t'],['/etc/selinux(/.*)?','selinux_config_t'],['/etc(/.*)?','etc_t'],
   ['/root(/.*)?','admin_home_t'],['/home','home_root_t'],['/home/[^/]+','user_home_dir_t'],['/home/[^/]+/.+','user_home_t'],
   ['/tmp','tmp_t'],['/tmp/.+','user_tmp_t'],['/var/tmp','tmp_t'],['/var/tmp/.+','user_tmp_t'],
-  ['/var/www/cgi-bin(/.*)?','httpd_sys_script_exec_t'],['/var/www(/.*)?','httpd_sys_content_t'],['/var/log(/.*)?','var_log_t'],
-  ['/var/ftp(/.*)?','public_content_t'],['/var/spool/cron(/.*)?','user_cron_spool_t'],['/var/lib/nfs(/.*)?','var_lib_nfs_t'],['/var(/.*)?','var_t'],
-  ['/srv(/.*)?','var_t'],['/mnt(/.*)?','mnt_t'],['/boot(/.*)?','boot_t'],['/dev/(vd[a-z]+[0-9]*|sd[a-z]+[0-9]*|dm-[0-9]+)','fixed_disk_device_t'],['/dev/null','null_device_t'],['/dev/zero','zero_device_t'],['/dev/u?random','random_device_t'],['/dev/tty[0-9]*|/dev/vcs.*','tty_device_t'],['/dev/console','console_device_t'],['/dev/ptmx|/dev/pts/ptmx','ptmx_t'],['/dev/pts(/.*)?','devpts_t'],['/dev/shm(/.*)?','tmpfs_t'],['/dev/mapper/control','lvm_control_t'],['/dev/fuse','fuse_device_t'],['/dev(/.*)?','device_t'],['/proc(/.*)?','proc_t'],['/run(/.*)?','var_run_t'],
+  ['/var/www/cgi-bin(/.*)?','httpd_sys_script_exec_t'],['/var/www(/.*)?','httpd_sys_content_t'],['/var/log/audit(/.*)?','auditd_log_t'],['/var/log/chrony(/.*)?','chronyd_var_log_t'],['/var/log/wtmp.*','wtmp_t'],['/var/log/lastlog','lastlog_t'],['/var/log/btmp.*','faillog_t'],['/var/log(/.*)?','var_log_t'],
+  ['/var/spool/mail(/.*)?','mail_spool_t'],['/var/mail','mail_spool_t'],['/var/lib/rpm(/.*)?','rpm_var_lib_t'],['/var/cache/dnf(/.*)?','rpm_var_cache_t'],['/var/lib/systemd(/.*)?','init_var_lib_t'],['/var/lib/chrony(/.*)?','chronyd_var_lib_t'],
+  ['/var/ftp(/.*)?','public_content_t'],['/var/spool/cron(/.*)?','user_cron_spool_t'],['/var/lib/nfs(/.*)?','var_lib_nfs_t'],['/var/run','var_run_t'],['/var/lock','var_lock_t'],['/var(/.*)?','var_t'],
+  ['/srv(/.*)?','var_t'],['/mnt(/.*)?','mnt_t'],['/boot(/.*)?','boot_t'],['/dev/(vd[a-z]+[0-9]*|sd[a-z]+[0-9]*|dm-[0-9]+)','fixed_disk_device_t'],['/dev/null','null_device_t'],['/dev/zero','zero_device_t'],['/dev/u?random','random_device_t'],['/dev/tty[0-9]*|/dev/vcs.*','tty_device_t'],['/dev/console','console_device_t'],['/dev/ptmx|/dev/pts/ptmx','ptmx_t'],['/dev/pts(/.*)?','devpts_t'],['/dev/shm(/.*)?','tmpfs_t'],['/dev/mapper/control','lvm_control_t'],['/dev/fuse','fuse_device_t'],['/dev(/.*)?','device_t'],['/proc(/.*)?','proc_t'],['/run/user(/.*)?','user_tmp_t'],['/run/lock(/.*)?','var_lock_t'],['/run/log(/.*)?','var_log_t'],['/run/systemd/journal(/.*)?','syslogd_var_run_t'],['/run/utmp','initrc_var_run_t'],['/run(/.*)?','var_run_t'],
   ['/usr/local/s?bin(/.*)?','bin_t'],['/usr/s?bin(/.*)?','bin_t'],['/usr/lib(64)?(/.*)?','lib_t'],['/usr(/.*)?','usr_t'],['/s?bin(/.*)?','bin_t'],['/opt(/.*)?','usr_t'],
   ['/','root_t'],['/.*','default_t']].map(([r,t])=>({r,t,re:new RegExp('^(?:'+r+')$')}));
 const reStem=r=>(/^[^(\[.*+?\\$^|{]*/.exec(r)||[''])[0].length;
@@ -2869,7 +2968,7 @@ tr:['translate or delete characters','заменить/удалить симво
 tee:['read from stdin and write to stdout and files','записать вывод в файл и на экран','tee [OPTION]... [FILE]...',[['-a','append']],['grep root /etc/passwd | tee /root/out']],
 find:['search for files in a directory hierarchy','поиск файлов','find [path...] [expression]',[['-name PATTERN','file name (quote wildcards: "*.conf")'],['-type f|d|l','file type'],['-user NAME','owned by user'],['-group NAME','owned by group'],['-perm MODE','exact; -MODE all bits; /MODE any bit (e.g. -4000 SUID)'],['-size +10M','size'],['-empty','empty file/dir'],['-maxdepth N','descend at most N levels'],['-exec CMD {} \\;','run CMD for every match']],['find / -user harry -type f -exec cp {} /root/found/ \\;','find /etc -name "*.conf"','find / -perm -4000 -type f']],
 stat:['display file or file system status','подробности о файле','stat [OPTION]... FILE...',[],['stat /common/admin']],
-tree:['list contents of directories in a tree-like format','дерево каталогов','tree [-a] [directory]',[['-a','all files']],['tree /home']],
+tree:['list contents of directories in a tree-like format','дерево каталогов','tree [-a] [-d] [-L level] [directory]',[['-a','all files'],['-d','list directories only'],['-L level','descend only level directories deep']],['tree /home','tree -d -L 2 /var']],
 file:['determine file type','определить тип файла','file FILE...',[],['file /root/hosts.lnk']],
 man:['an interface to the system reference manuals','справочное руководство','man [section] page | man -k keyword',[['-k WORD','search the short descriptions (= apropos)']],['man useradd','man -k password']],
 apropos:['search the manual page names and descriptions','поиск по описаниям man','apropos keyword',[],['apropos group']],
