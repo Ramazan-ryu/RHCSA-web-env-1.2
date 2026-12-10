@@ -20851,8 +20851,9 @@ function installEtc(){for(const d of ETC_DIRS)mkdirP(d);
   for(const [p,to] of Object.entries(ETC_LINKS)){mkdirP(dirname(p));if(!lookup(p,false))put(p,{t:'l',to,m:0o777,u:0,g:0,mt:now()})}
   mkdirP('/usr/share/zoneinfo');put('/usr/share/zoneinfo/UTC',mkf('TZif2\0\0\0UTC0\n',0o644,0,0));
   const osr=lookup('/etc/os-release',false);if(osr&&osr.t==='f'){mkdirP('/usr/lib');put('/usr/lib/os-release',mkf(content(osr),0o644,0,0));unlink('/etc/os-release');put('/etc/os-release',{t:'l',to:'../usr/lib/os-release',m:0o777,u:0,g:0,mt:now()})}}
+let shv={};   // shell variables of the terminal session: NAME -> {v, exp}
 function resetEnv(){
-  euName='root';suStack=[];
+  euName='root';suStack=[];shv={};
   users=[{n:'root',uid:0,gid:0,home:'/root',sh:'/bin/bash',pw:'$6$x'},{n:'bin',uid:1,gid:1,home:'/bin',sh:'/sbin/nologin'},{n:'daemon',uid:2,gid:2,home:'/sbin',sh:'/sbin/nologin'},{n:'nobody',uid:65534,gid:65534,home:'/',sh:'/sbin/nologin'}];
   groups=[{n:'root',gid:0,m:[]},{n:'bin',gid:1,m:[]},{n:'daemon',gid:2,m:[]},{n:'tty',gid:5,m:[]},{n:'disk',gid:6,m:[]},{n:'wheel',gid:10,m:[]},{n:'mail',gid:12,m:[]},{n:'utmp',gid:22,m:[]},{n:'users',gid:100,m:[]},{n:'nobody',gid:65534,m:[]}];
   hostName='server1.example.com';fs=mkd();
@@ -20917,18 +20918,32 @@ function resetEnv(){
 /* ---------- shell parsing ---------- */
 function envVar(k){return ({HOME:EU().home,USER:euName,LOGNAME:euName,PWD:cwd,OLDPWD:oldpwd,HOSTNAME:hostName,SHELL:'/bin/bash',PATH:'/usr/local/bin:/usr/bin:/usr/sbin','?':'\u0001'})[k]??''}
 const VAR=/^\$(\{?)([A-Za-z_][A-Za-z0-9_]*|\?)\}?/;
-function tokenize(s){const out=[];let w='',q=null,has=false,quoted=false;
-  const push=()=>{if(w||has)out.push({w,q:quoted});w='';has=false;quoted=false};
+/* With dfr (runLine), $VAR, $(cmd) and `cmd` become markers that runPipeline resolves when the command runs,
+   so a later part of a ; / && list sees what an earlier part did. Other callers expand $VAR at once. */
+function subEnd(s,i){let d=0,q=null;for(let j=i+1;j<s.length;j++){const c=s[j];
+    if(q){if(c===q)q=null;else if(c==='\\'&&q==='"')j++;continue}
+    if(c==="'"||c==='"'){q=c;continue}if(c==='\\'){j++;continue}
+    if(c==='(')d++;else if(c===')'&&!--d)return j}
+  return -1}
+function tokenize(s,dfr){const out=[];let w='',q=null,has=false,quoted=false,subs=[];
+  const push=()=>{if(w||has)out.push(subs.length?{w,q:quoted,subs}:{w,q:quoted});w='';has=false;quoted=false;subs=[]};
+  const mark=o=>{subs.push(o);return '\u0002'+(subs.length-1)+'\u0003'};
+  /* $(...) or `...` at i: returns the index of its last character, or -1 when it is not closed */
+  const sub=(i,dq)=>{if(s.startsWith('$((',i)){const e=subEnd(s,i);if(e>=0&&s[e-1]===')')w+=mark({a:s.slice(i+3,e-1),dq});return e}
+    if(s[i]==='`'){const e=s.indexOf('`',i+1);if(e>=0)w+=mark({c:s.slice(i+1,e),dq});return e}
+    const e=subEnd(s,i);if(e>=0)w+=mark({c:s.slice(i+2,e),dq});return e};
   for(let i=0;i<s.length;i++){const c=s[i];
     if(q){if(c===q){q=null;continue}
       if(q==='"'&&c==='\\'&&'"\\$`'.includes(s[i+1]||'')){w+=s[++i];continue}
-      if(q==='"'&&c==='$'){const m=VAR.exec(s.slice(i));if(m){w+=envVar(m[2]);i+=m[0].length-1;continue}}
+      if(q==='"'&&dfr&&(c==='`'||c==='$'&&s[i+1]==='(')){const e=sub(i,1);if(e<0)return null;i=e;continue}
+      if(q==='"'&&c==='$'){const m=VAR.exec(s.slice(i));if(m){w+=dfr?mark({v:m[2],dq:1}):envVar(m[2]);i+=m[0].length-1;continue}}
       w+=c;continue}
     if(c==="'"||c==='"'){q=c;has=true;quoted=true;continue}
     if(c==='\\'){if(i+1<s.length){w+=s[++i];has=true;quoted=true}continue}
     if(c==='#'&&!w&&!has)break;
     if(c===' '||c==='\t'){push();continue}
-    if(c==='$'){const m=VAR.exec(s.slice(i));if(m){w+=envVar(m[2]);has=true;i+=m[0].length-1;continue}}
+    if(dfr&&(c==='`'||c==='$'&&s[i+1]==='(')){const e=sub(i,0);if(e<0)return null;has=true;i=e;continue}
+    if(c==='$'){const m=VAR.exec(s.slice(i));if(m){w+=dfr?mark({v:m[2],dq:0}):envVar(m[2]);has=true;i+=m[0].length-1;continue}}
     if(c==='2'&&!w&&!has&&s[i+1]==='>'){push();if(s.slice(i+2,i+4)==='&1'){out.push({op:'2>&1'});i+=3}else if(s[i+2]==='>'){out.push({op:'2>>'});i+=2}else{out.push({op:'2>'});i+=1}continue}
     const two=s.slice(i,i+2);
     if(['&&','||','>>','&>'].includes(two)){push();out.push({op:two});i++;continue}
@@ -20948,7 +20963,9 @@ function expandGlob(t){if(t.q||!/[*?[]/.test(t.w))return [t.w];
 
 /* ---------- output ---------- */
 let sink=null;const linesEl=$('#lines'),tout=$('#tout');
-function print(text,cls){if(sink!==null){sink+=text;return}
+let capt=null;   // output of a running $(...) — stdout is captured, stderr still reaches the terminal
+function print(text,cls){if(capt){text=String(text);if(cls==='err')capt.err+=text.endsWith('\n')?text:text+'\n';else capt.out+=text;return}
+  if(sink!==null){sink+=text;return}
   const d=document.createElement('div');d.className='ln'+(cls?' '+cls:'');d.textContent=String(text).replace(/\n$/,'');linesEl.append(d);
   while(linesEl.childNodes.length>1500)linesEl.firstChild.remove();
   tout.scrollTop=tout.scrollHeight}
@@ -20964,7 +20981,7 @@ function canAccess(n,bit){const u=EU();if(u.uid===0||!n)return true;
   return (n.m&bit)===bit}
 function permBits(s,bit){const v=(s.includes('r')?4:0)|(s.includes('w')?2:0)|(s.includes('x')?1:0);return (v&bit)===bit}
 
-function runLine(line){const toks=tokenize(line);
+function runLine(line){const toks=tokenize(line,true);
   if(toks===null){print('bash: unexpected EOF while looking for matching quote','err');lastCode=2;return}
   const items=[];let cur=[],conn=null;
   for(const t of toks){if(t.op===';'||t.op==='&&'||t.op==='||'){items.push({conn,toks:cur});cur=[];conn=t.op}else cur.push(t)}
@@ -20972,14 +20989,50 @@ function runLine(line){const toks=tokenize(line);
   for(const it of items){if(!it.toks.length)continue;if(it.conn==='&&'&&code!==0)continue;if(it.conn==='||'&&code===0)continue;
     try{code=runPipeline(it.toks)}catch(e){if(e&&e.sh){print(e.message,'err');code=e.code||1}else{print(t('shInternal')+e.message,'err');code=1}}
     lastCode=code}}
+/* $(cmd): runs in a subshell (cd and variables do not leak), returns stdout without trailing newlines */
+let substCode=null,substDepth=0;
+function cmdSubst(src){if(substDepth>=8)return '';const prev=capt,keep={cwd,oldpwd,shv:{...shv}};capt={out:'',err:''};substDepth++;let c;
+  try{runLine(src);substCode=lastCode}finally{c=capt;capt=prev;substDepth--;({cwd,oldpwd}=keep);shv=keep.shv}
+  if(c.err)print(c.err.replace(/\n$/,''),'err');
+  return c.out.replace(/\n+$/,'')}
+/* $(( expr )): integer arithmetic — + - * / % **, comparisons, && || !, parentheses, variables */
+function arith(src){const tk=src.match(/\*\*|[<>=!]=|&&|\|\||[-+*/%()<>!]|\$?[A-Za-z_][A-Za-z0-9_]*|\d+|\S/g)||[];let i=0;
+  const bad=()=>fail(`bash: ${src.trim()}: syntax error in expression (error token is "${tk[i]||''}")`);
+  const B=[['||'],['&&'],['==','!='],['<','<=','>','>='],['+','-'],['*','/','%']];
+  const lvl=n=>{if(n===B.length)return pow();let v=lvl(n+1);while(B[n].includes(tk[i])){const op=tk[i++],r=lvl(n+1);
+      v=op==='||'?+(!!v||!!r):op==='&&'?+(!!v&&!!r):op==='=='?+(v===r):op==='!='?+(v!==r):op==='<'?+(v<r):op==='<='?+(v<=r):op==='>'?+(v>r):op==='>='?+(v>=r):
+        op==='+'?v+r:op==='-'?v-r:op==='*'?v*r:(r===0?fail('bash: division by 0 (error token is "'+r+'")'):op==='/'?Math.trunc(v/r):v%r)}return v};
+  const pow=()=>{const v=un();if(tk[i]==='**'){i++;return Math.pow(v,pow())}return v};
+  const un=()=>{const t=tk[i];if(t==='-'){i++;return -un()}if(t==='+'){i++;return un()}if(t==='!'){i++;return +!un()}
+    if(t==='('){i++;const v=lvl(0);if(tk[i++]!==')')bad();return v}
+    if(/^\d+$/.test(t||'')){i++;return parseInt(t,10)}if(/^\$?[A-Za-z_]/.test(t||'')){i++;return parseInt(varVal(t.replace(/^\$/,'')),10)||0}bad()};
+  if(!tk.length)return 0;const v=lvl(0);if(i<tk.length)bad();return v}
+const varVal=k=>k==='?'?String(lastCode):(shv[k]?shv[k].v:envVar(k));
+/* one token -> words: markers resolved; unquoted results are split on blanks (like IFS) and globbed */
+function expandWord(t,noSplit){if(!t.q&&(t.w==='~'||t.w.startsWith('~/')))t={...t,w:EU().home+t.w.slice(1)};
+  if(!t.subs)return noSplit?[t.w]:expandGlob(t).map(z=>z.replace(/\u0001/g,String(lastCode)));
+  const parts=t.w.split(/\u0002(\d+)\u0003/),fields=[];let cur='',curHas=false;
+  for(let k=0;k<parts.length;k++){
+    if(k%2===0){cur+=parts[k];if(parts[k])curHas=true;continue}
+    const sb=t.subs[+parts[k]],val=sb.c!==undefined?cmdSubst(sb.c):sb.a!==undefined?String(arith(sb.a)):varVal(sb.v);
+    if(sb.dq||noSplit){cur+=val;curHas=true;continue}
+    val.split(/[ \t\n]+/).forEach((pc,pi)=>{if(pi>0){if(curHas)fields.push(cur);cur='';curHas=false}cur+=pc;if(pc)curHas=true})}
+  if(curHas||(t.q&&!fields.length))fields.push(cur);
+  if(noSplit)return [fields.join(' ')];
+  return t.q?fields:fields.flatMap(f=>expandGlob({w:f,q:false}))}
 function runPipeline(toks){syncDev();
   const cmds=[[]];for(const t of toks){if(t.op==='|')cmds.push([]);else cmds[cmds.length-1].push(t)}
   let input='',code=0;
-  for(let ci=0;ci<cmds.length;ci++){const words=[],r={},tk=cmds[ci];
+  for(let ci=0;ci<cmds.length;ci++){const words=[],r={},tk=cmds[ci],assigns=[];substCode=null;
     for(let i=0;i<tk.length;i++){const t=tk[i];
       if(t.op){if(t.op==='2>&1'){r.merge=1;continue}const nx=tk[++i];if(!nx||nx.op){print("bash: syntax error near unexpected token `newline'",'err');return 2}
-        if(t.op==='>'||t.op==='>>')r.out={p:nx.w,a:t.op==='>>'};else if(t.op==='2>'||t.op==='2>>')r.err={p:nx.w,a:t.op==='2>>'};else if(t.op==='&>'){r.out={p:nx.w};r.merge=1}else if(t.op==='<')r.inp=nx.w;continue}
-      words.push(...expandGlob(t).map(z=>z.replace(/\u0001/g,String(lastCode))))}
+        const nw=expandWord(nx,true)[0];
+        if(t.op==='>'||t.op==='>>')r.out={p:nw,a:t.op==='>>'};else if(t.op==='2>'||t.op==='2>>')r.err={p:nw,a:t.op==='2>>'};else if(t.op==='&>'){r.out={p:nw};r.merge=1}else if(t.op==='<')r.inp=nw;continue}
+      /* NAME=value before the command name: a shell variable (the value is not split) */
+      const am=!words.length&&/^([A-Za-z_][A-Za-z0-9_]*)=/.exec(t.w);
+      if(am){assigns.push([am[1],expandWord({...t,w:t.w.slice(am[0].length)},true)[0]]);continue}
+      words.push(...expandWord(t))}
+    if(!words.length&&assigns.length){for(const [k,v] of assigns)shv[k]={v,exp:shv[k]&&shv[k].exp};code=substCode??0;input='';continue}
     const x={in:ci?input:'',tty:!(r.out||ci<cmds.length-1),out:'',errs:'',o(s){s=String(s);this.out+=s.endsWith('\n')?s:s+'\n'},raw(s){this.out+=s},e(s){this.errs+=s+'\n'}};
     if(r.inp!==undefined){const n=lookup(norm(r.inp));if(!n||n.t!=='f'){print(`bash: ${r.inp}: No such file or directory`,'err');code=1;input='';continue}x.in=content(n)}
     code=exec(words,x);
@@ -21050,7 +21103,7 @@ function fileType(n){return n.dev==='b'?'block special file':n.dev==='c'?'charac
 
 /* ================= commands ================= */
 const C={};
-const BUILTIN=['cd','pwd','echo','history','help','type','exit','logout','true','false','umask','clear','alias','export'];
+const BUILTIN=['cd','pwd','echo','history','help','type','exit','logout','true','false','umask','clear','alias','export','unset'];
 C.pwd=(a,x)=>{x.o(cwd)};
 C.cd=(a,x)=>{let t=a[0]??'/root';if(t==='-'){t=oldpwd;x.o(t)}const ab=norm(t);const n=lookup(ab);
   if(!n)fail(`bash: cd: ${t}: No such file or directory`);if(n.t!=='d')fail(`bash: cd: ${t}: Not a directory`);oldpwd=cwd;cwd=ab};
@@ -21359,8 +21412,15 @@ C.type=(a,x)=>{for(const n of a)x.o(BUILTIN.includes(n)?`${n} is a shell builtin
 C.true=()=>0;C.false=()=>1;
 C.exit=C.logout=(a,x)=>{if(suStack.length){const s=suStack.pop();euName=s.n;cwd=s.cwd;oldpwd=s.oldpwd;x.o(s.login?'logout'+(s.ssh?`\nConnection to ${s.ssh} closed.`:''):'exit');return 0}x.o('logout\n'+t('shLogout'))};
 C.umask=(a,x)=>{x.o('0022')};
-C.alias=C.export=()=>0;
-C.env=C.printenv=(a,x)=>{for(const k of ['HOSTNAME','SHELL','PWD','HOME','USER','LOGNAME','PATH'])x.o(k+'='+envVar(k))};
+C.alias=()=>0;
+C.export=(a,x)=>{const names=a.filter(s=>s!=='-p'&&s!=='--');
+  if(!names.length){for(const k of Object.keys(shv).sort())if(shv[k].exp)x.o(`declare -x ${k}="${shv[k].v}"`);return 0}
+  for(const s of names){const m=/^([A-Za-z_][A-Za-z0-9_]*)(?:=(.*))?$/s.exec(s);if(!m){x.e(`bash: export: \`${s}': not a valid identifier`);return 1}
+    shv[m[1]]={v:m[2]!==undefined?m[2]:(shv[m[1]]?shv[m[1]].v:envVar(m[1])),exp:true}}};
+C.unset=(a,x)=>{for(const k of a)if(!k.startsWith('-'))delete shv[k]};
+C.env=C.printenv=(a,x)=>{const base=['HOSTNAME','SHELL','PWD','HOME','USER','LOGNAME','PATH'],ex=Object.keys(shv).filter(k=>shv[k].exp&&!base.includes(k));
+  if(a.length&&!a[0].startsWith('-')){const k=a[0];const v=ex.includes(k)?shv[k].v:base.includes(k)?envVar(k):null;if(v===null)return 1;x.o(v);return 0}
+  for(const k of base)x.o(k+'='+(shv[k]&&shv[k].exp?shv[k].v:envVar(k)));for(const k of ex)x.o(k+'='+shv[k].v)};
 C.getenforce=(a,x)=>{x.o('Enforcing')};
 /* light user switching: su / sudo -u / runuser change the effective user for ownership, ~, prompts,
    crontab/flatpak --user and the root-only command gate; they do not run a separate login session */
@@ -21616,8 +21676,11 @@ function cols(rows,right){const w=rows[0].map((_,i)=>Math.max(...rows.map(r=>Str
 const vgUsedMib=vg=>lvOfVg(vg).reduce((s,l)=>s+l.size,0);
 const vgFreeMib=vg=>vgTotalMib(vg)-vgUsedMib(vg);
 function devInfo(spec){spec=String(spec);
-  if(/^UUID=/i.test(spec)){const u=spec.slice(5).replace(/^"|"$/g,'');const pt=allParts().find(x=>x.uuid===u);if(pt)return{path:pt.path,fstype:pt.fstype,uuid:u,size:pt.size};const lv=blk.lvs.find(l=>l.uuid===u);if(lv)return{path:lvPath(lv),fstype:lv.fstype,uuid:u,size:lv.size,fssize:lv.fssize};return null}
-  if(/^LABEL=/i.test(spec)){const L=spec.slice(6).replace(/^"|"$/g,'');const pt=allParts().find(x=>x.label===L);if(pt)return{path:pt.path,fstype:pt.fstype,uuid:pt.uuid,size:pt.size};return null}
+  if(/^UUID=/i.test(spec)){const u=spec.slice(5).replace(/^"|"$/g,'');const pt=allParts().find(x=>x.uuid===u);if(pt)return{path:pt.path,fstype:pt.fstype,uuid:u,size:pt.size};
+    for(const d in blk.disks){const dk=blk.disks[d];if(dk.fstype&&dk.uuid===u)return{path:'/dev/'+d,fstype:dk.fstype,uuid:u,size:dk.size}}const lv=blk.lvs.find(l=>l.uuid===u);if(lv)return{path:lvPath(lv),fstype:lv.fstype,uuid:u,size:lv.size,fssize:lv.fssize};return null}
+  if(/^LABEL=/i.test(spec)){const L=spec.slice(6).replace(/^"|"$/g,'');if(!L)return null;const pt=allParts().find(x=>x.label===L);if(pt)return{path:pt.path,fstype:pt.fstype,uuid:pt.uuid,size:pt.size};
+    const lv=blk.lvs.find(l=>l.label===L);if(lv)return{path:lvPath(lv),fstype:lv.fstype,uuid:lv.uuid,size:lv.size,fssize:lv.fssize};
+    for(const d in blk.disks){const dk=blk.disks[d];if(dk.fstype&&dk.label===L)return{path:'/dev/'+d,fstype:dk.fstype,uuid:dk.uuid,size:dk.size}}return null}
   const lv=lvByPath(spec);if(lv)return{path:lvPath(lv),fstype:lv.fstype,uuid:lv.uuid,size:lv.size,fssize:lv.fssize};
   const pt=partByPath(spec);if(pt)return{path:'/dev/'+pt.name,fstype:pt.fstype,uuid:pt.uuid,size:pt.size};
   const dk=diskByDev(spec);if(dk)return{path:devNorm(spec),fstype:dk.fstype,uuid:dk.uuid,size:dk.size};
@@ -21677,10 +21740,27 @@ C.lsblk=(a,x)=>{const out=['NAME                 SIZE TYPE MOUNTPOINTS'];
       row(p.name,p.size,'part',pv?'':mntOf(pp),last?'└─':'├─');
       if(pv&&pv.vg){const ls=lvOfVg(pv.vg);ls.forEach((lv,j)=>row(mapperName(lv),lv.size,'lvm',lv.fstype==='swap'?'[SWAP]':mntOf(lvPath(lv))||mntOf('/dev/mapper/'+mapperName(lv)),(last?'  ':'│ ')+(j===ls.length-1?'└─':'├─')))}})}
   x.o(out.join('\n'))};
-C.blkid=(a,x)=>{const rows=[];for(const p of allParts())if(p.fstype)rows.push(`${p.path}: UUID="${p.uuid}" TYPE="${p.fstype}"${p.label?` LABEL="${p.label}"`:''}`);
-  for(const lv of blk.lvs)if(lv.fstype)rows.push(`${lvPath(lv)}: UUID="${lv.uuid}" TYPE="${lv.fstype}"`);
-  const want=a.filter(s=>!s.startsWith('-'));if(want.length){const fl=rows.filter(r=>want.some(w=>r.startsWith(devNorm(w)+':')));x.raw(fl.length?fl.join('\n')+'\n':'');return fl.length?0:2}
-  x.raw(rows.join('\n')+'\n')};
+/* blkid [-s TAG]... [-o full|value|export|device] [DEVICE]... ; blkid -U UUID / -L LABEL prints the device */
+C.blkid=(a,x)=>{const tags=[],devs=[];let fmt='full',byU=null,byL=null;
+  for(let i=0;i<a.length;i++){const s=a[i];
+    if(s==='-s'||s==='--match-tag')tags.push((a[++i]||'').toUpperCase());else if(/^-s./.test(s))tags.push(s.slice(2).toUpperCase());else if(s.startsWith('--match-tag='))tags.push(s.slice(12).toUpperCase());
+    else if(s==='-o'||s==='--output')fmt=a[++i]||'';else if(/^-o./.test(s))fmt=s.slice(2);else if(s.startsWith('--output='))fmt=s.slice(9);
+    else if(s==='-U'||s==='--uuid')byU=a[++i]||'';else if(s==='-L'||s==='--label')byL=a[++i]||'';
+    else if(s==='-c'||s==='--cache-file')i++;else if(!s.startsWith('-'))devs.push(s)}
+  if(!['full','value','export','device','list','udev'].includes(fmt)){x.e(`blkid: unsupported output format ${fmt}`);return 4}
+  const ents=[];for(const d in blk.disks){const dk=blk.disks[d];if(dk.fstype)ents.push({dev:'/dev/'+d,UUID:dk.uuid,TYPE:dk.fstype,LABEL:dk.label||''})}   // a filesystem on the whole disk
+  for(const p of allParts())if(p.fstype)ents.push({dev:p.path,UUID:p.uuid,TYPE:p.fstype,LABEL:p.label||''});
+  for(const lv of blk.lvs)if(lv.fstype)ents.push({dev:lvPath(lv),UUID:lv.uuid,TYPE:lv.fstype,LABEL:lv.label||''});
+  if(byU!==null||byL!==null){const e=ents.find(z=>byU!==null?z.UUID===byU:z.LABEL&&z.LABEL===byL);if(!e)return 2;x.o(e.dev);return 0}
+  const devOf=d=>{const lv=lvByPath(d)||findLvLoose(d);return lv?lvPath(lv):devNorm(d)};   // /dev/mapper/vg-lv and /dev/vg/lv are the same LV
+  let sel=ents;if(devs.length){const want=devs.map(devOf);sel=ents.filter(e=>want.includes(e.dev))}
+  const lines=[];let found=false;
+  for(const e of sel){const kv=['UUID','TYPE','LABEL'].filter(k=>e[k]&&(!tags.length||tags.includes(k)));if(!kv.length)continue;found=true;
+    if(fmt==='value')kv.forEach(k=>lines.push(e[k]));
+    else if(fmt==='device')lines.push(e.dev);
+    else if(fmt==='export'||fmt==='udev'){if(lines.length)lines.push('');lines.push('DEVNAME='+e.dev,...kv.map(k=>k+'='+e[k]))}
+    else lines.push(`${e.dev}: `+kv.map(k=>`${k}="${e[k]}"`).join(' '))}
+  if(lines.length)x.raw(lines.join('\n')+'\n');return found?0:2};
 C.df=(a,x)=>{const {f,rest}=opts(a);const h=f.h;const sel=rest.map(p=>norm(p));
   const rows=[['Filesystem','1K-blocks','Used','Available','Use%','Mounted on']];if(h)rows[0][1]='Size';
   /* df PATH reports only the filesystem holding PATH: the deepest mount point above it */
@@ -21793,12 +21873,26 @@ C.lvresize=(a,x)=>{const {f}=opts(a,'Ll');const s=String(f.L!==undefined?f.L:f.l
 C.lvs=(a,x)=>{const rows=[['LV','VG','Attr','LSize']];for(const l of blk.lvs){const mounted=blk.mounts.some(m=>m.dev===lvPath(l)||m.src===lvPath(l)||m.dev==='/dev/mapper/'+mapperName(l))||blk.swaps.has('/dev/mapper/'+mapperName(l))||blk.swaps.has(lvPath(l));rows.push([l.name,l.vg,mounted?'-wi-ao----':'-wi-a-----',hsize(l.size)])}x.o(cols(rows,[3]))};
 C.lvdisplay=(a,x)=>{for(const l of blk.lvs)x.o(`  --- Logical volume ---\n  LV Path                ${lvPath(l)}\n  LV Name                ${l.name}\n  VG Name                ${l.vg}\n  LV Size                ${hsize(l.size)}\n`)};
 /* ---- filesystems ---- */
-function doMkfs(type,dev){const obj=findLvLoose(dev)||lvByPath(dev)||partByPath(devNorm(dev))||diskByDev(devNorm(dev));if(!obj)fail(`mkfs: cannot determine device size of '${dev}': No such file or directory`);obj.fstype=type;obj.uuid=obj.uuid||genUuid();if('fssize' in obj||findLvLoose(dev)||lvByPath(dev))obj.fssize=obj.size;logStore(`mkfs.${type} on ${devNorm(dev)}`);return obj}
-C['mkfs.ext4']=(a,x)=>{const d=opts(a).rest.filter(s=>!s.startsWith('-')).pop();doMkfs('ext4',d);x.o(`mke2fs 1.46.5 (30-Dec-2021)\nCreating filesystem with blocks\nWriting superblocks and filesystem accounting information: done`)};
-C['mkfs.ext3']=(a,x)=>{const d=opts(a).rest.filter(s=>!s.startsWith('-')).pop();doMkfs('ext3',d);x.o('mke2fs 1.46.5 (30-Dec-2021)\ndone')};
-C['mkfs.xfs']=(a,x)=>{const d=opts(a).rest.filter(s=>!s.startsWith('-')).pop();doMkfs('xfs',d);x.o(`meta-data=${devNorm(d)}   isize=512\ndata     bsize=4096\nDiscarding blocks...Done.`)};
-C['mkfs.vfat']=C['mkfs.fat']=(a,x)=>{const d=opts(a).rest.filter(s=>!s.startsWith('-')).pop();doMkfs('vfat',d);x.o('mkfs.fat 4.2 (2021-01-31)')};
-C.mkfs=(a,x)=>{const {f,rest}=opts(a,'t');const type=({ext2:'ext4',ext3:'ext3',ext4:'ext4',xfs:'xfs',vfat:'vfat',fat:'vfat'})[f.t||'ext2']||f.t||'ext4';doMkfs(type,rest[0]);x.o('mke2fs 1.46.5\ndone')};
+/* mkfs arguments: the device is the last word that is neither an option nor an option's value; -L (vfat: -n) sets the label */
+const MKFS_VAL=['-L','-n','-b','-m','-N','-i','-I','-E','-O','-t','-T','-d','-l','-s','-r','-F','-S'];
+function mkfsArgs(a,lf='-L'){let dev,label='';for(let i=0;i<a.length;i++){const s=a[i];
+    if(s===lf){label=a[++i]||'';continue}if(s.startsWith(lf)&&s.length>2){label=s.slice(2);continue}
+    if(MKFS_VAL.includes(s)&&!(lf==='-n'&&s==='-F')){i++;continue}if(s.startsWith('-'))continue;dev=s}
+  return {dev,label}}
+function doMkfs(type,dev,label){const obj=findLvLoose(dev)||lvByPath(dev)||partByPath(devNorm(dev))||diskByDev(devNorm(dev));if(!obj)fail(`mkfs: cannot determine device size of '${dev}': No such file or directory`);obj.fstype=type;obj.label=label||'';obj.uuid=obj.uuid||genUuid();if('fssize' in obj||findLvLoose(dev)||lvByPath(dev))obj.fssize=obj.size;logStore(`mkfs.${type} on ${devNorm(dev)}`);return obj}
+C['mkfs.ext4']=(a,x)=>{const {dev:d,label}=mkfsArgs(a);doMkfs('ext4',d,label);x.o(`mke2fs 1.46.5 (30-Dec-2021)\nCreating filesystem with blocks\nWriting superblocks and filesystem accounting information: done`)};
+C['mkfs.ext3']=(a,x)=>{const {dev:d,label}=mkfsArgs(a);doMkfs('ext3',d,label);x.o('mke2fs 1.46.5 (30-Dec-2021)\ndone')};
+C['mkfs.xfs']=(a,x)=>{const {dev:d,label}=mkfsArgs(a);if(label.length>12)fail(`label ${label} is too long (max 12 characters)`);doMkfs('xfs',d,label);x.o(`meta-data=${devNorm(d)}   isize=512\ndata     bsize=4096\nDiscarding blocks...Done.`)};
+/* fs object behind a device path (partition, LV or whole disk) */
+const fsObj=d=>d&&(findLvLoose(d)||lvByPath(d)||partByPath(devNorm(d))||diskByDev(devNorm(d)));
+C.e2label=(a,x)=>{const o=fsObj(a[0]);if(!o||!/^ext/.test(o.fstype||'')){x.e(`e2label: Bad magic number in super-block while trying to open ${a[0]||''}`);return 1}
+  if(a.length>1){o.label=a[1].slice(0,16);logStore(`e2label ${devNorm(a[0])} ${o.label}`)}else x.o(o.label||'')};
+C.xfs_admin=(a,x)=>{const d=a.filter((s,i)=>!s.startsWith('-')&&a[i-1]!=='-L'&&a[i-1]!=='-U').pop();const o=fsObj(d);
+  if(!o||o.fstype!=='xfs'){x.e(`xfs_admin: ${d||''} is not a valid XFS filesystem (unexpected SB magic number 0x00000000)`);return 1}
+  const li=a.indexOf('-L');if(li>=0){const L=a[li+1]||'';if(L.length>12){x.e(`xfs_admin: label ${L} is too long (max 12 characters)`);return 1}o.label=L==='--'?'':L;x.o(`writing all SBs\nnew label = "${o.label}"`)}
+  if(a.includes('-l'))x.o(`label = "${o.label||''}"`);if(a.includes('-u'))x.o(`UUID = ${o.uuid}`)};
+C['mkfs.vfat']=C['mkfs.fat']=(a,x)=>{const {dev:d,label}=mkfsArgs(a,'-n');doMkfs('vfat',d,label.toUpperCase());x.o('mkfs.fat 4.2 (2021-01-31)')};
+C.mkfs=(a,x)=>{const {f}=opts(a,'t');const type=({ext2:'ext4',ext3:'ext3',ext4:'ext4',xfs:'xfs',vfat:'vfat',fat:'vfat'})[f.t||'ext2']||f.t||'ext4';const {dev,label}=mkfsArgs(a,type==='vfat'?'-n':'-L');doMkfs(type,dev,label);x.o('mke2fs 1.46.5\ndone')};
 C.mkswap=(a,x)=>{const d=opts(a).rest.filter(s=>!s.startsWith('-')).pop();const obj=findLvLoose(d)||partByPath(devNorm(d))||diskByDev(devNorm(d));if(!obj)fail(`mkswap: cannot open ${d}: No such file or directory`);obj.fstype='swap';obj.uuid=obj.uuid||genUuid();logStore(`mkswap ${devNorm(d)}`);x.o(`Setting up swapspace version 1, size = ${hsize(obj.size)} (${obj.size*1024*1024} bytes)\nno label, UUID=${obj.uuid}`);
   if(!fstabSwapLines().some(e=>{const di=devInfo(e.spec);return di&&di.path===devInfo(devNorm(d)).path}))warn(`mkswap done — to keep it after reboot add a line to /etc/fstab (e.g. "UUID=${obj.uuid} none swap defaults 0 0") and run swapon -a.`)};
 C.swapon=(a,x)=>{const {f,rest}=opts(a);
@@ -22523,6 +22617,8 @@ file:['determine file type','определить тип файла','file FILE.
 man:['an interface to the system reference manuals','справочное руководство','man [section] page | man -k keyword',[['-k WORD','search the short descriptions (= apropos)']],['man useradd','man -k password']],
 apropos:['search the manual page names and descriptions','поиск по описаниям man','apropos keyword',[],['apropos group']],
 help:['display information about builtin commands','справка по встроенным командам bash','help [pattern]',[],['help cd']],
+export:['set export attribute for shell variables','экспортировать переменную окружения (встроенная)','export [NAME[=VALUE] ...]',[['NAME=VAL','set the variable and export it'],['(none)','list exported variables']],['export EDITOR=vim','U=$(blkid -s UUID -o value /dev/vdb1); export U']],
+unset:['unset values of shell variables','удалить переменную (встроенная)','unset NAME...',[],['unset EDITOR']],
 history:['display the command history list','история команд','history [-c]',[['-c','clear the history']],['history']],
 which:['shows the full path of commands','путь к команде','which COMMAND...',[],['which useradd']],
 type:['display information about command type','тип команды','type NAME...',[],['type cd']],
@@ -22553,7 +22649,7 @@ crontab:['maintain crontab files for individual users','задания cron по
 setfacl:['set file access control lists','задать ACL (права для отдельных пользователей)','setfacl [-bR] {-m|-x} ACL_SPEC FILE...',[['-m u:USER:rw-','grant USER read+write'],['-m u:USER:---','deny USER any access'],['-m g:GROUP:r-x','permissions for a group'],['-x u:USER','remove the entry'],['-b','remove all ACL entries'],['-R','recursive']],['setfacl -m u:natasha:rw- /var/tmp/fstab','setfacl -m u:harry:--- /var/tmp/fstab']],
 getfacl:['get file access control lists','показать ACL','getfacl FILE...',[],['getfacl /var/tmp/fstab']],
 lsblk:['list block devices','список блочных устройств (диски, разделы, LVM)','lsblk [OPTION]... [DEVICE]...',[['-f','show filesystem type, LABEL and UUID'],['-p','print full device paths']],['lsblk','lsblk -f']],
-blkid:['locate/print block device attributes','показать UUID и тип ФС устройства','blkid [DEVICE]',[['-s UUID -o value DEV','print only the UUID of DEV']],['blkid /dev/vdb1','blkid -s UUID -o value /dev/vdb1']],
+blkid:['locate/print block device attributes','показать UUID, метку и тип ФС устройства','blkid [-s TAG] [-o value|export|device] [DEVICE]... | blkid -U UUID | blkid -L LABEL',[['-s TAG','show only this tag (UUID, TYPE, LABEL); may be repeated'],['-o value','print only the tag values, one per line'],['-o export','print NAME=value pairs'],['-o device','print only device names'],['-U UUID','print the device that has this UUID'],['-L LABEL','print the device that has this label']],['blkid /dev/vdb1','blkid -s UUID -o value /dev/vdb1','echo "UUID=$(blkid -s UUID -o value /dev/vdb1) /mnt/data xfs defaults 0 0" >> /etc/fstab','blkid -L DATA']],
 df:['report file system disk space usage','использование места на дисках','df [OPTION]... [FILE]...',[['-h','human-readable sizes (1K 234M 2G)'],['-T','print file system type'],['-i','show inode information']],['df -h','df -h /mnt/data']],
 free:['display amount of free and used memory','объём свободной и занятой памяти','free [OPTION]',[['-m','show amounts in mebibytes'],['-h','human-readable']],['free -m']],
 parted:['a partition manipulation program','разметка диска (MBR и GPT)','parted [-s] DEVICE [COMMAND]',[['-s','script mode: no prompts'],['mklabel gpt|msdos','create a partition table'],['mkpart NAME START END','create a partition (e.g. 1MiB 2GiB)'],['set N FLAG on','set a flag, e.g. lvm on / swap on'],['print','show the partition table']],['parted -s /dev/vdb mklabel gpt','parted -s /dev/vdb mkpart primary 1MiB 2GiB']],
@@ -22569,9 +22665,11 @@ lvcreate:['create a logical volume','создать логический том 
 lvextend:['add space to a logical volume','увеличить логический том','lvextend [-r] {-L[+]SIZE | -l[+]EXT} LV',[['-L 300M / -L +200M','new size / add to size'],['-r','also resize the file system (resize2fs/xfs_growfs)']],['lvextend -r -L 300M /dev/vgx/vo']],
 lvreduce:['reduce the size of a logical volume','уменьшить логический том','lvreduce -L SIZE LV',[['-L 200M','new size (shrink the filesystem first!)'],['-r','resize the file system together with the LV']],['lvreduce -L 200M /dev/vgx/vo']],
 lvs:['display information about logical volumes','показать логические тома','lvs',[],['lvs','lvdisplay']],
-'mkfs.ext4':['create an ext4 file system','создать файловую систему ext4','mkfs.ext4 DEVICE',[],['mkfs.ext4 /dev/vdb1','mkfs -t ext4 /dev/vgdata/lv']],
-'mkfs.xfs':['construct an XFS file system','создать файловую систему XFS','mkfs.xfs [-f] DEVICE',[['-f','force (overwrite an existing filesystem)']],['mkfs.xfs /dev/vdb1']],
-mkfs:['build a Linux file system','создать файловую систему','mkfs [-t TYPE] DEVICE',[['-t TYPE','filesystem type: ext4, xfs, vfat']],['mkfs -t ext4 /dev/vdb1']],
+'mkfs.ext4':['create an ext4 file system','создать файловую систему ext4','mkfs.ext4 [-L LABEL] DEVICE',[['-L LABEL','set the volume label (up to 16 characters)']],['mkfs.ext4 /dev/vdb1','mkfs.ext4 -L logs /dev/vdb2','mkfs -t ext4 /dev/vgdata/lv']],
+e2label:['change the label on an ext2/ext3/ext4 file system','показать или сменить метку ФС ext4','e2label DEVICE [NEW-LABEL]',[],['e2label /dev/vdb2','e2label /dev/vdb2 applogs']],
+xfs_admin:['change parameters of an XFS file system','показать или сменить метку ФС XFS','xfs_admin [-l] [-u] [-L LABEL] DEVICE',[['-l','print the label'],['-u','print the UUID'],['-L LABEL','set the label (up to 12 characters; the filesystem should be unmounted)']],['xfs_admin -l /dev/vdb1','xfs_admin -L DATA /dev/vdb1']],
+'mkfs.xfs':['construct an XFS file system','создать файловую систему XFS','mkfs.xfs [-f] [-L LABEL] DEVICE',[['-f','force (overwrite an existing filesystem)'],['-L LABEL','set the label (up to 12 characters)']],['mkfs.xfs /dev/vdb1','mkfs.xfs -L DATA /dev/vdb1']],
+mkfs:['build a Linux file system','создать файловую систему','mkfs [-t TYPE] [-L LABEL] DEVICE',[['-t TYPE','filesystem type: ext4, xfs, vfat'],['-L LABEL','set the label (vfat: -n LABEL)']],['mkfs -t ext4 /dev/vdb1','mkfs -t xfs -L DATA /dev/vdb1']],
 mkswap:['set up a Linux swap area','подготовить раздел под swap','mkswap DEVICE',[],['mkswap /dev/vdb1']],
 swapon:['enable devices for paging and swapping','включить swap','swapon [-a|-s] [DEVICE]',[['-a','enable all swap in /etc/fstab'],['-s','show active swap areas']],['swapon /dev/vdb1','swapon -a','swapon -s']],
 swapoff:['disable devices for paging and swapping','выключить swap','swapoff [-a] [DEVICE]',[['-a','disable all swap']],['swapoff /dev/vdb1']],
