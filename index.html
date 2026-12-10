@@ -20865,7 +20865,7 @@ function resetEnv(){
   put('/etc/hosts',mkf('127.0.0.1   localhost localhost.localdomain\n::1         localhost localhost.localdomain\n192.168.10.10 server1.example.com server1\n'));
   put('/etc/redhat-release',mkf('Red Hat Enterprise Linux release 9.4 (Plow)\n'));
   put('/etc/os-release',mkf('NAME="Red Hat Enterprise Linux"\nVERSION="9.4 (Plow)"\nID="rhel"\nVERSION_ID="9.4"\n'));
-  put('/etc/fstab',mkf('/dev/mapper/rhel-root   /       xfs     defaults        0 0\nUUID=7c1a-boot          /boot   xfs     defaults        0 0\n/dev/mapper/rhel-swap   none    swap    defaults        0 0\n'));
+  put('/etc/fstab',mkf('/dev/mapper/rhel-root   /       xfs     defaults        0 0\nUUID=7c1a0000-b007-b007-b007-000000000001 /boot   xfs     defaults        0 0\n/dev/mapper/rhel-swap   none    swap    defaults        0 0\n'));
   put('/etc/shells',mkf('/bin/sh\n/bin/bash\n/usr/bin/sh\n/usr/bin/bash\n'));
   put('/etc/login.defs',mkf('PASS_MAX_DAYS\t99999\nPASS_MIN_DAYS\t0\nPASS_WARN_AGE\t7\nUID_MIN\t\t1000\nGID_MIN\t\t1000\nCREATE_HOME\tyes\nUMASK\t\t022\n'));
   put('/etc/skel/.bashrc',mkf('# .bashrc\n'));put('/etc/skel/.bash_profile',mkf('# .bash_profile\n'));
@@ -21683,9 +21683,12 @@ C.blkid=(a,x)=>{const rows=[];for(const p of allParts())if(p.fstype)rows.push(`$
   x.raw(rows.join('\n')+'\n')};
 C.df=(a,x)=>{const {f,rest}=opts(a);const h=f.h;const sel=rest.map(p=>norm(p));
   const rows=[['Filesystem','1K-blocks','Used','Available','Use%','Mounted on']];if(h)rows[0][1]='Size';
-  for(const m of blk.mounts){if(sel.length&&!sel.some(s=>s===m.target||s.startsWith(m.target==='/'?'/':m.target+'/')))continue;
+  /* df PATH reports only the filesystem holding PATH: the deepest mount point above it */
+  const holder=s=>blk.mounts.filter(m=>s===m.target||s.startsWith(m.target==='/'?'/':m.target+'/')).sort((a,b)=>b.target.length-a.target.length)[0];
+  const shown=new Set(sel.map(holder));
+  for(const m of blk.mounts){if(sel.length&&!shown.has(m))continue;
     const sz=m.size||0,used=Math.max(1,Math.round(sz*0.08)),av=sz-used;
-    rows.push([m.src,h?hsize(sz):String(sz*1024),h?hsize(used):String(used*1024),h?hsize(av):String(av*1024),(sz?Math.round(used/sz*100):0)+'%',m.target])}
+    rows.push([mntSrc(m),h?hsize(sz):String(sz*1024),h?hsize(used):String(used*1024),h?hsize(av):String(av*1024),(sz?Math.round(used/sz*100):0)+'%',m.target])}
   const w=rows[0].map((_,i)=>Math.max(...rows.map(r=>String(r[i]).length)));
   x.o(rows.map(r=>r.map((c,i)=>i===0||i===5?String(c).padEnd(w[i]):String(c).padStart(w[i])).join('  ')).join('\n'))};
 C.free=(a,x)=>{const {f}=opts(a);const sw=[...blk.swaps].reduce((s,d)=>{const di=devInfo(d);return s+(di?di.size:0)},0);
@@ -21818,10 +21821,13 @@ function mountEntry(spec,target,type,fromFstab){const tnode=lookup(norm(target))
   blk.mounts=blk.mounts.filter(m=>m.target!==norm(target));blk.mounts.push({dev:di.path,src:spec,target:norm(target),fstype:di.fstype,opts:'defaults',size:di.fssize||di.size});logStore(`mounted ${di.path} on ${target} type ${di.fstype}`);return null}
 C.mount=(a,x)=>{const {f,rest}=opts(a,'to');
   if(f.a||a.includes('-a')){let c=0;for(const e of fstabLines()){if(e.fstype==='swap')continue;const r=mountEntry(e.spec,e.target,e.fstype,true);if(r){x.e(r);logStore(r,'mount','error');c=1}}if(!c)fstabDirty=false;return c}
-  if(!rest.length){x.o(blk.mounts.map(m=>`${m.src} on ${m.target} type ${m.fstype} (${m.opts||'rw'})`).join('\n'));return 0}
+  if(!rest.length){x.o(blk.mounts.map(m=>`${mntSrc(m)} on ${m.target} type ${m.fstype} (${m.opts||'rw'})`).join('\n'));return 0}
   const r=mountEntry(rest[0],rest[1],f.t,false);if(r){x.e(r);return 32}return 0};
 C.umount=(a,x)=>{for(const s of opts(a).rest){const n=norm(s);blk.mounts=blk.mounts.filter(m=>m.target!==n&&m.src!==s&&m.dev!==devNorm(s))}};
-C.findmnt=(a,x)=>{x.o('TARGET                SOURCE                 FSTYPE  OPTIONS');for(const m of blk.mounts)x.o(`${m.target.padEnd(21)} ${m.src.padEnd(22)} ${(m.fstype||'').padEnd(7)} ${m.opts||'rw'}`)};
+/* what the kernel reports as the source: the device, not the UUID=/LABEL= spec from fstab (NFS keeps host:/path) */
+const mntSrc=m=>m.fstype==='nfs'?m.src:(m.dev||m.src);
+C.findmnt=(a,x)=>{const {f,rest}=opts(a,'');const want=rest.map(s=>norm(s));const ms=blk.mounts.filter(m=>!want.length||want.includes(m.target)||want.includes(mntSrc(m)));if(want.length&&!ms.length)return 1;
+  if(!f.n)x.o('TARGET                SOURCE                 FSTYPE  OPTIONS');for(const m of ms)x.o(`${m.target.padEnd(21)} ${mntSrc(m).padEnd(22)} ${(m.fstype||'').padEnd(7)} ${m.opts||'rw'}`)};
 /* ---- services / selinux / scheduling: logging + light emulation ---- */
 C.getenforce=(a,x)=>{x.o(selinux.charAt(0).toUpperCase()+selinux.slice(1))};
 C.setenforce=(a,x)=>{const v=(a[0]||'').toLowerCase();if(v==='1'||v==='enforcing')selinux='enforcing';else if(v==='0'||v==='permissive')selinux='permissive';else fail('usage: setenforce [ Enforcing | Permissive | 1 | 0 ]');logStore(`SELinux mode set to ${selinux}`,'kernel')};
