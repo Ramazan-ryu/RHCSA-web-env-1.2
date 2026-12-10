@@ -54,6 +54,8 @@ xdg-open index.html      # or just open the file in a browser
 
 ## 🎯 Exam practice mode
 
+<img src="assets/screenshot-home.png" alt="Start screen: RHCSA 9 and RHCSA 10" width="900">
+
 The start screen offers two tracks and a set of session settings:
 
 1. **Choose a version** — **RHCSA 9** or **RHCSA 10** (two cards).
