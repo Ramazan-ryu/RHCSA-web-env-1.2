@@ -34,6 +34,7 @@ Load your own questions, solve them in a Red Hat terminal emulator, and the trai
 | 📖 **Exam-like help** | `man`, `man -k`, `apropos`, `<cmd> --help`, `help`; file-format pages too: `man systemd.service`, `man systemd.timer`, `man systemd.unit`, `man systemd.time`, `man pwquality.conf`, `man login.defs`, `man sudoers`, `man logger`, `man logrotate`; containers and SELinux troubleshooting: `man podman`, `man podman-run`, `man podman-build`, `man Containerfile`, `man podman-generate-systemd`, `man podman-systemd.unit`, `man skopeo`, `man loginctl`, `man ausearch`, `man sealert`, `man curl` |
 | 🌗 **Light and dark theme** | The ◐ button in the top bar switches Auto (follows the system) → Light → Dark; the choice is remembered. The terminal and the file editor switch with it |
 | 💬 **Feedback** | At the bottom of the start screen: comments, ideas and opinions via [giscus](https://giscus.app), stored in this repository's [GitHub Discussions](https://github.com/Ramazan-ryu/RHCSA-web-env-1.2/discussions) (public; posting needs a GitHub sign-in). The widget loads only after you press **Show comments**, so the trainer itself still works offline. It follows the trainer's theme and language |
+| 🏆 **Leaderboard** | Optional, no login: a student types a name once and the start screen shows who has solved how many different tasks. Only the name and that number are sent, to the owner's Google Sheet (see [Leaderboard setup](#-leaderboard-setup)); answers and progress stay in each browser |
 
 <details>
 <summary><b>🖼 Dark theme</b></summary>
@@ -146,6 +147,20 @@ The start screen has the same table (in all five languages).
 
 The RHCSA 10 column follows Red Hat's official objectives page; the RHCSA 9 column follows the
 previous (RHEL 9) objectives as published by third parties — see the note above.
+
+## 🏆 Leaderboard setup
+
+The leaderboard keeps its data in **your own Google Sheet**: a small Apps Script turns the sheet into a web endpoint. Students need no account and no password. They type a name once, and that browser's number of solved tasks is sent after each correct check. Nothing is sent until a name is entered, and **Remove me** deletes the row.
+
+1. Create a Google Sheet, then open **Extensions → Apps Script**.
+2. Replace the code with [`rating/apps-script.gs`](rating/apps-script.gs) and save.
+3. **Deploy → New deployment →** type **Web app**. Set **Execute as: Me** and **Who has access: Anyone**. Press **Deploy**, allow access, and copy the **Web app URL** (`https://script.google.com/macros/s/…/exec`).
+4. Put that URL into `const RATING_URL=''` in `index.html`. While it is empty, the leaderboard stays hidden.
+
+The sheet **Rating** (`id | name | solved | updated`) is created on first use. You can rename or delete rows by hand. To hide a name for good, list it on a sheet named **Banned** (column A).
+
+> [!NOTE]
+> Tasks are checked in the student's browser, so a determined student could send a fake count. That is fine for a friendly class leaderboard, but don't use it for grades.
 
 ## 🛠 What the emulator can do
 
@@ -262,6 +277,7 @@ questions/rhcsa-objectives-24.txt     ← 24 tasks across the 10 RHCSA objective
 questions/rhcsa10-mock.txt            ← RHCSA 10 mock exam (40 tasks)
 questions/rhcsa-sample-30.txt         ← earlier demo set
 assets/                               ← README screenshots
+rating/apps-script.gs                 ← leaderboard backend for a Google Sheet (optional)
 ```
 
 The eleven exam variants are also **embedded in `index.html`** so the exam-practice mode works

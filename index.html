@@ -126,6 +126,28 @@ body:not([data-screen=attempt]) .side{display:none}
 #fbBox{margin-top:14px}#fbBox:empty{display:none}
 .fb .note a{color:inherit}
 </style>
+<style>
+.rt .namerow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}
+.rt .namerow input{flex:1 1 220px;max-width:320px;padding:9px 12px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:inherit;font:inherit}
+.rt table{width:100%;border-collapse:collapse;margin-top:6px;font-size:15px}
+.rt th,.rt td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+.rt th{font-weight:600;color:var(--mute);font-size:13px}
+.rt td.n,.rt th.n{text-align:right;width:1%;white-space:nowrap}
+.rt tr.me td{background:var(--soft);font-weight:700}
+.rt .status{font-size:14px;color:var(--mute);margin:4px 0 0}
+.rt .status.bad{color:var(--red)}
+</style>
+<!-- Leaderboard: names and solved counts kept in the owner's Google Sheet (rating/apps-script.gs). No login: a student types a name once. -->
+<section id="rating" hidden><div class="home fb rt"><div class="panel">
+  <h3 data-i18n="lbTitle"></h3>
+  <p class="note" style="margin-top:0" data-i18n="lbDesc"></p>
+  <div class="namerow"><input id="rtName" maxlength="40" autocomplete="nickname" data-i18n-ph="lbNamePh" data-i18n-al="lbNamePh">
+    <button class="btn primary" id="rtSave" type="button" data-i18n="lbSave"></button>
+    <button class="btn ghost" id="rtLeave" type="button" data-i18n="lbLeave" hidden></button>
+    <button class="btn ghost" id="rtReload" type="button" data-i18n="lbReload"></button></div>
+  <p class="status" id="rtStatus"></p>
+  <div id="rtTable"></div>
+</div></div></section>
 <!-- Feedback: giscus (comments live in this repo's GitHub Discussions). Loaded only on request; kept outside #homeScreen so re-rendering the home screen does not reload it. -->
 <section id="feedback" hidden><div class="home fb"><div class="panel">
   <h3 data-i18n="fbTitle"></h3>
@@ -328,7 +350,7 @@ ru:{
   helpSet:'Показывать подсказки и решения', helpSetSub:'Доступны в режиме обучения.',
   timerSet:'Таймер', timerSetSub:'Обратный отсчёт; по истечении попытка завершается.',
   durationSet:'Длительность', minutesWord:'мин', durationNote:'Настраиваемый учебный таймер. Red Hat не публикует длительность как цель; 180 мин — часто упоминаемая сторонними источниками, не официальная величина.',
-  startBtn:'Начать', backBtn:'Назад', historyTitle:'Недавние попытки', fbTitle:'💬 Отзывы, пожелания и мнения', fbDesc:'Напишите, что понравилось, чего не хватает, какую тему или вопрос добавить, или где тренажёр ошибся. Комментарии и реакции хранятся в GitHub Discussions этого проекта и видны всем; чтобы написать, войдите через GitHub.', fbShow:'Показать комментарии', fbLink:'Открыть на GitHub', freeTitle:'Свободная практика', freeDesc:'Банк по умолчанию и импорт своих вопросов (пробник на 40, 111 заданий, по целям и др.) — без таймера и вариантов.', freeBtn:'Открыть',
+  startBtn:'Начать', backBtn:'Назад', historyTitle:'Недавние попытки', lbTitle:'🏆 Рейтинг', lbDesc:'Сколько разных заданий решил каждый. Пароль не нужен: введите имя или ник, и ваш результат будет обновляться сам. В рейтинг попадают только имя и число решённых заданий; ответы и прогресс остаются в вашем браузере.', lbNamePh:'Имя или ник для рейтинга', lbSave:'Участвовать', lbLeave:'Убрать меня', lbReload:'Обновить', lbColName:'Имя', lbColSolved:'Решено', lbMine:(n,c,r)=>`Вы в рейтинге как <b>${n}</b>: решено ${c}${r?`, место ${r}`:''}.`, lbNoName:c=>`Вы решили ${c}. Введите имя, чтобы попасть в рейтинг.`, lbEmpty:'Пока никого — станьте первым!', lbLoading:'Загрузка рейтинга…', lbFail:'Не удалось связаться с рейтингом. Проверьте интернет и нажмите «Обновить».', lbNeedName:'Введите имя или ник.', lbLeaveQ:'Убрать вас из рейтинга? Решённые задания в этом браузере останутся.', fbTitle:'💬 Отзывы, пожелания и мнения', fbDesc:'Напишите, что понравилось, чего не хватает, какую тему или вопрос добавить, или где тренажёр ошибся. Комментарии и реакции хранятся в GitHub Discussions этого проекта и видны всем; чтобы написать, войдите через GitHub.', fbShow:'Показать комментарии', fbLink:'Открыть на GitHub', freeTitle:'Свободная практика', freeDesc:'Банк по умолчанию и импорт своих вопросов (пробник на 40, 111 заданий, по целям и др.) — без таймера и вариантов.', freeBtn:'Открыть',
   homeTitle:'Тренажёр RHCSA — практика по вариантам', homeLead:'Выберите версию и вариант, решайте задания в эмуляторе терминала, а тренажёр проверит состояние системы. Терминал — симулятор, не виртуальная машина.',
   confirmExit:'Выйти из незавершённой попытки? Прогресс попытки сохранится.', confirmFinish:'Завершить попытку и посмотреть результаты?', bankEmpty:'Не удалось загрузить вариант.',
   chk:{
@@ -454,7 +476,7 @@ en:{
   helpSet:'Show hints and solutions', helpSetSub:'Available in study mode.',
   timerSet:'Timer', timerSetSub:'Counts down; the attempt finishes when it runs out.',
   durationSet:'Duration', minutesWord:'min', durationNote:'An adjustable study timer. Red Hat does not publish the exam length as an objective; 180 min is widely reported by third parties, not an official figure.',
-  startBtn:'Start', backBtn:'Back', historyTitle:'Recent attempts', fbTitle:'💬 Feedback, ideas and opinions', fbDesc:'Tell us what you like, what is missing, which topic or task to add, or where the trainer got something wrong. Comments and reactions are stored in this project\'s GitHub Discussions and are public; sign in with GitHub to post.', fbShow:'Show comments', fbLink:'Open on GitHub', freeTitle:'Free study', freeDesc:'The default bank plus your own imports (40-task mock, 111-task bank, by-objective set and more) — no timer, no variants.', freeBtn:'Open',
+  startBtn:'Start', backBtn:'Back', historyTitle:'Recent attempts', lbTitle:'🏆 Leaderboard', lbDesc:'How many different tasks each person has solved. No password: type a name or nickname and your score updates by itself. Only the name and the number of solved tasks are shared; your answers and progress stay in your browser.', lbNamePh:'Name or nickname for the leaderboard', lbSave:'Join', lbLeave:'Remove me', lbReload:'Refresh', lbColName:'Name', lbColSolved:'Solved', lbMine:(n,c,r)=>`You are on the leaderboard as <b>${n}</b>: ${c} solved${r?`, rank ${r}`:''}.`, lbNoName:c=>`You have solved ${c}. Enter a name to join the leaderboard.`, lbEmpty:'Nobody yet — be the first!', lbLoading:'Loading the leaderboard…', lbFail:'Could not reach the leaderboard. Check your connection and press Refresh.', lbNeedName:'Enter a name or nickname.', lbLeaveQ:'Remove you from the leaderboard? Solved tasks in this browser are kept.', fbTitle:'💬 Feedback, ideas and opinions', fbDesc:'Tell us what you like, what is missing, which topic or task to add, or where the trainer got something wrong. Comments and reactions are stored in this project\'s GitHub Discussions and are public; sign in with GitHub to post.', fbShow:'Show comments', fbLink:'Open on GitHub', freeTitle:'Free study', freeDesc:'The default bank plus your own imports (40-task mock, 111-task bank, by-objective set and more) — no timer, no variants.', freeBtn:'Open',
   homeTitle:'RHCSA trainer — exam practice by variant', homeLead:'Pick a version and a variant, solve the tasks in the terminal emulator, and the trainer checks the system state. The terminal is a simulator, not a virtual machine.',
   confirmExit:'Leave the unfinished attempt? Its progress is saved.', confirmFinish:'Finish the attempt and see the results?', bankEmpty:'Could not load the variant.',
   chk:{
@@ -580,7 +602,7 @@ tr:{
   helpSet:'İpuçlarını ve çözümleri göster', helpSetSub:'Çalışma modunda kullanılabilir.',
   timerSet:'Zamanlayıcı', timerSetSub:'Geri sayar; bitince deneme sona erer.',
   durationSet:'Süre', minutesWord:'dk', durationNote:'Ayarlanabilir çalışma zamanlayıcısı. Red Hat sınav süresini bir hedef olarak yayımlamaz; 180 dk üçüncü taraflarca sık belirtilir, resmî bir değer değildir.',
-  startBtn:'Başla', backBtn:'Geri', historyTitle:'Son denemeler', fbTitle:'💬 Geri bildirim, öneriler ve görüşler', fbDesc:'Neyi beğendiğinizi, neyin eksik olduğunu, hangi konu veya görevin eklenmesini istediğinizi ya da eğitmenin nerede yanıldığını yazın. Yorumlar ve tepkiler bu projenin GitHub Discussions bölümünde saklanır ve herkese açıktır; yazmak için GitHub ile giriş yapın.', fbShow:'Yorumları göster', fbLink:'GitHub\'da aç', freeTitle:'Serbest çalışma', freeDesc:'Varsayılan banka ve kendi içe aktarmalarınız (40 soruluk deneme, 111 görev, hedeflere göre set ve daha fazlası) — zamanlayıcı ve varyant yok.', freeBtn:'Aç',
+  startBtn:'Başla', backBtn:'Geri', historyTitle:'Son denemeler', lbTitle:'🏆 Sıralama', lbDesc:'Herkesin kaç farklı görev çözdüğü. Şifre yok: bir ad veya takma ad yazın, puanınız kendiliğinden güncellenir. Yalnızca ad ve çözülen görev sayısı paylaşılır; cevaplarınız ve ilerlemeniz tarayıcınızda kalır.', lbNamePh:'Sıralama için ad veya takma ad', lbSave:'Katıl', lbLeave:'Beni çıkar', lbReload:'Yenile', lbColName:'Ad', lbColSolved:'Çözülen', lbMine:(n,c,r)=>`Sıralamada <b>${n}</b> olarak yer alıyorsunuz: ${c} çözüldü${r?`, ${r}. sıra`:''}.`, lbNoName:c=>`${c} görev çözdünüz. Sıralamaya katılmak için bir ad girin.`, lbEmpty:'Henüz kimse yok — ilk siz olun!', lbLoading:'Sıralama yükleniyor…', lbFail:'Sıralamaya ulaşılamadı. Bağlantınızı kontrol edip Yenile\'ye basın.', lbNeedName:'Bir ad veya takma ad girin.', lbLeaveQ:'Sıralamadan çıkarılsın mı? Bu tarayıcıdaki çözülen görevler kalır.', fbTitle:'💬 Geri bildirim, öneriler ve görüşler', fbDesc:'Neyi beğendiğinizi, neyin eksik olduğunu, hangi konu veya görevin eklenmesini istediğinizi ya da eğitmenin nerede yanıldığını yazın. Yorumlar ve tepkiler bu projenin GitHub Discussions bölümünde saklanır ve herkese açıktır; yazmak için GitHub ile giriş yapın.', fbShow:'Yorumları göster', fbLink:'GitHub\'da aç', freeTitle:'Serbest çalışma', freeDesc:'Varsayılan banka ve kendi içe aktarmalarınız (40 soruluk deneme, 111 görev, hedeflere göre set ve daha fazlası) — zamanlayıcı ve varyant yok.', freeBtn:'Aç',
   homeTitle:'RHCSA alıştırma — varyantlara göre sınav pratiği', homeLead:'Bir sürüm ve varyant seçin, görevleri terminal emülatöründe çözün, tezgah sistem durumunu kontrol etsin. Terminal bir simülatördür, sanal makine değil.',
   confirmExit:'Yarım kalan denemeden çıkılsın mı? İlerleme kaydedilir.', confirmFinish:'Deneme bitirilip sonuçlar görülsün mü?', bankEmpty:'Varyant yüklenemedi.',
   chk:{
@@ -706,7 +728,7 @@ az:{
   helpSet:'İpucu və həlləri göstər', helpSetSub:'Öyrənmə rejimində mövcuddur.',
   timerSet:'Taymer', timerSetSub:'Geriyə sayır; bitəndə cəhd sona çatır.',
   durationSet:'Müddət', minutesWord:'dəq', durationNote:'Tənzimlənən təlim taymeri. Red Hat imtahan müddətini məqsəd kimi yayımlamır; 180 dəq üçüncü tərəflərcə tez-tez qeyd olunur, rəsmi rəqəm deyil.',
-  startBtn:'Başla', backBtn:'Geri', historyTitle:'Son cəhdlər', fbTitle:'💬 Rəylər, təkliflər və fikirlər', fbDesc:'Nəyi bəyəndiyinizi, nəyin çatışmadığını, hansı mövzu və ya tapşırığın əlavə edilməsini, ya da təlimçinin harada səhv etdiyini yazın. Şərhlər və reaksiyalar bu layihənin GitHub Discussions bölməsində saxlanılır və hamıya açıqdır; yazmaq üçün GitHub ilə daxil olun.', fbShow:'Şərhləri göstər', fbLink:'GitHub-da aç', freeTitle:'Sərbəst çalışma', freeDesc:'Standart bank və öz idxallarınız (40 suallıq sınaq, 111 tapşırıq, məqsədlərə görə set və s.) — taymer və variant yoxdur.', freeBtn:'Aç',
+  startBtn:'Başla', backBtn:'Geri', historyTitle:'Son cəhdlər', lbTitle:'🏆 Reytinq', lbDesc:'Hər kəsin neçə fərqli tapşırıq həll etdiyi. Şifrə yoxdur: ad və ya ləqəb yazın, nəticəniz özü yenilənəcək. Yalnız ad və həll edilmiş tapşırıqların sayı paylaşılır; cavablarınız və irəliləyişiniz brauzerinizdə qalır.', lbNamePh:'Reytinq üçün ad və ya ləqəb', lbSave:'Qoşul', lbLeave:'Məni çıxar', lbReload:'Yenilə', lbColName:'Ad', lbColSolved:'Həll edilib', lbMine:(n,c,r)=>`Reytinqdə <b>${n}</b> kimisiniz: ${c} həll edilib${r?`, ${r}-ci yer`:''}.`, lbNoName:c=>`${c} tapşırıq həll etdiniz. Reytinqə düşmək üçün ad daxil edin.`, lbEmpty:'Hələ heç kim yoxdur — birinci siz olun!', lbLoading:'Reytinq yüklənir…', lbFail:'Reytinqə qoşulmaq alınmadı. İnterneti yoxlayın və «Yenilə» düyməsini basın.', lbNeedName:'Ad və ya ləqəb daxil edin.', lbLeaveQ:'Sizi reytinqdən çıxaraq? Bu brauzerdə həll edilmiş tapşırıqlar qalır.', fbTitle:'💬 Rəylər, təkliflər və fikirlər', fbDesc:'Nəyi bəyəndiyinizi, nəyin çatışmadığını, hansı mövzu və ya tapşırığın əlavə edilməsini, ya da təlimçinin harada səhv etdiyini yazın. Şərhlər və reaksiyalar bu layihənin GitHub Discussions bölməsində saxlanılır və hamıya açıqdır; yazmaq üçün GitHub ilə daxil olun.', fbShow:'Şərhləri göstər', fbLink:'GitHub-da aç', freeTitle:'Sərbəst çalışma', freeDesc:'Standart bank və öz idxallarınız (40 suallıq sınaq, 111 tapşırıq, məqsədlərə görə set və s.) — taymer və variant yoxdur.', freeBtn:'Aç',
   homeTitle:'RHCSA təlimçi — variantlara görə imtahan praktikası', homeLead:'Versiya və variant seçin, tapşırıqları terminal emulyatorunda həll edin, təlimçi sistem vəziyyətini yoxlasın. Terminal simulyatordur, virtual maşın deyil.',
   confirmExit:'Yarımçıq cəhddən çıxılsın? İrəliləyiş saxlanılır.', confirmFinish:'Cəhd bitirilib nəticələr göstərilsin?', bankEmpty:'Variant yüklənə bilmədi.',
   chk:{
@@ -832,7 +854,7 @@ de:{
   helpSet:'Tipps und Lösungen zeigen', helpSetSub:'Im Lernmodus verfügbar.',
   timerSet:'Timer', timerSetSub:'Zählt herunter; der Versuch endet, wenn er abläuft.',
   durationSet:'Dauer', minutesWord:'Min', durationNote:'Ein einstellbarer Lern-Timer. Red Hat veröffentlicht die Prüfungsdauer nicht als Lernziel; 180 Min werden von Dritten oft genannt, sind aber keine offizielle Angabe.',
-  startBtn:'Starten', backBtn:'Zurück', historyTitle:'Letzte Versuche', fbTitle:'💬 Feedback, Wünsche und Meinungen', fbDesc:'Schreiben Sie, was Ihnen gefällt, was fehlt, welches Thema oder welche Aufgabe dazukommen soll oder wo der Trainer falsch liegt. Kommentare und Reaktionen werden in den GitHub Discussions dieses Projekts gespeichert und sind öffentlich; zum Schreiben mit GitHub anmelden.', fbShow:'Kommentare anzeigen', fbLink:'Auf GitHub öffnen', freeTitle:'Freies Lernen', freeDesc:'Die Standardsammlung plus eigene Importe (40-Aufgaben-Test, 111-Aufgaben-Bank, Satz nach Lernzielen und mehr) — ohne Timer, ohne Varianten.', freeBtn:'Öffnen',
+  startBtn:'Starten', backBtn:'Zurück', historyTitle:'Letzte Versuche', lbTitle:'🏆 Rangliste', lbDesc:'Wie viele verschiedene Aufgaben jede Person gelöst hat. Kein Passwort: Namen oder Spitznamen eingeben, der Stand aktualisiert sich von selbst. Geteilt werden nur der Name und die Zahl der gelösten Aufgaben; Antworten und Fortschritt bleiben in Ihrem Browser.', lbNamePh:'Name oder Spitzname für die Rangliste', lbSave:'Mitmachen', lbLeave:'Mich entfernen', lbReload:'Aktualisieren', lbColName:'Name', lbColSolved:'Gelöst', lbMine:(n,c,r)=>`Sie stehen als <b>${n}</b> in der Rangliste: ${c} gelöst${r?`, Platz ${r}`:''}.`, lbNoName:c=>`Sie haben ${c} gelöst. Geben Sie einen Namen ein, um in die Rangliste zu kommen.`, lbEmpty:'Noch niemand — seien Sie der Erste!', lbLoading:'Rangliste wird geladen…', lbFail:'Die Rangliste ist nicht erreichbar. Verbindung prüfen und auf „Aktualisieren“ drücken.', lbNeedName:'Bitte einen Namen oder Spitznamen eingeben.', lbLeaveQ:'Aus der Rangliste entfernen? Die gelösten Aufgaben in diesem Browser bleiben erhalten.', fbTitle:'💬 Feedback, Wünsche und Meinungen', fbDesc:'Schreiben Sie, was Ihnen gefällt, was fehlt, welches Thema oder welche Aufgabe dazukommen soll oder wo der Trainer falsch liegt. Kommentare und Reaktionen werden in den GitHub Discussions dieses Projekts gespeichert und sind öffentlich; zum Schreiben mit GitHub anmelden.', fbShow:'Kommentare anzeigen', fbLink:'Auf GitHub öffnen', freeTitle:'Freies Lernen', freeDesc:'Die Standardsammlung plus eigene Importe (40-Aufgaben-Test, 111-Aufgaben-Bank, Satz nach Lernzielen und mehr) — ohne Timer, ohne Varianten.', freeBtn:'Öffnen',
   homeTitle:'RHCSA-Trainer — Prüfungsübung nach Variante', homeLead:'Wählen Sie Version und Variante, lösen Sie die Aufgaben im Terminal-Emulator, und der Trainer prüft den Systemzustand. Das Terminal ist ein Simulator, keine virtuelle Maschine.',
   confirmExit:'Unfertigen Versuch verlassen? Der Fortschritt wird gespeichert.', confirmFinish:'Versuch beenden und Ergebnisse ansehen?', bankEmpty:'Variante konnte nicht geladen werden.',
   chk:{
@@ -23145,7 +23167,7 @@ function renderTop(){let ok=0,bad=0;for(const q of Q){const p=P[q.id];if(p&&p.s=
 function renderList(){list.innerHTML=queue.map((i,k)=>{const q=Q[i],p=P[q.id];const first=q.text.split('\n')[0]||t('noText');
   return `<li><button data-k="${k}" class="${p?p.s:''}${k===pos?' cur':''}"><b>${i+1}</b><span>${esc(first)}</span><i></i></button></li>`}).join('');
   const c=list.querySelector('.cur');if(c){const t=c.offsetTop;if(t<list.scrollTop||t>list.scrollTop+list.clientHeight-44)list.scrollTop=t-80}}
-function setStatus(q,s){P[q.id]={s,n:((P[q.id]||{}).n||0)+1};save();renderTop();renderList();renderSessionBar()}
+function setStatus(q,s){P[q.id]={s,n:((P[q.id]||{}).n||0)+1};save();renderTop();renderList();renderSessionBar();if(s==='ok')markSolved(q.id)}
 function statusTag(q){const p=P[q.id];return p?(p.s==='ok'?`<span class="tag ok">${t('tagOk')}</span>`:`<span class="tag bad">${t('tagBad')}</span>`):`<span class="tag">${t('tagNew')}</span>`}
 function newEnv(q,silentMsg){resetEnv();if(q&&q.setup){sink='';for(const l of q.setup.split('\n'))if(l.trim())runLine(l);sink=null}
   linesEl.textContent='';lastCode=0;
@@ -23384,6 +23406,38 @@ let theme=LS.get('lt.theme','auto');if(!['auto','light','dark'].includes(theme))
 function renderTheme(){const k=theme==='light'?'Light':theme==='dark'?'Dark':'Auto',b=$('#btnTheme');if(theme==='auto')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=theme;
   $('#themeTxt').textContent=t('theme'+k);b.title=t('theme'+k+'T');b.setAttribute('aria-label',t('theme'+k+'T'));b.querySelector('b').textContent=theme==='light'?'☀':theme==='dark'?'☾':'◐';if(typeof gSet==='function')gSet({theme:gTheme()})}
 $('#btnTheme').addEventListener('click',()=>{theme=theme==='auto'?'light':theme==='light'?'dark':'auto';LS.set('lt.theme',theme);renderTheme()});
+/* ---------- leaderboard (Google Sheet via Apps Script; see rating/apps-script.gs) ----------
+   Only a random browser id, the typed name and the number of different tasks solved here are sent. */
+const RATING_URL='https://script.google.com/macros/s/AKfycbzuSu9nMYL7aPIWeNvjbHvylqHATJxouKLCiOdeemlAICQ53YxDaWeuV4qmTNPZ9KB-MA/exec';
+const rtUid=(()=>{let u=LS.get('lt.uid','');if(!/^[a-z0-9]{16,40}$/.test(u)){u=[...crypto.getRandomValues(new Uint8Array(12))].map(b=>b.toString(36).padStart(2,'0')).join('').slice(0,24);LS.set('lt.uid',u)}return u})();
+/* ids of every task solved correctly in this browser (free study, variants and mixes alike) */
+function solvedSet(){let a=LS.get('lt.solved',null);
+  if(!Array.isArray(a)){a=Object.keys(LS.get('lt.prog',{})).filter(k=>(LS.get('lt.prog',{})[k]||{}).s==='ok');const at=LS.get('lt.attempt',null);if(at&&at.results)for(const k in at.results)if(at.results[k].s==='ok'&&!a.includes(k))a.push(k);LS.set('lt.solved',a)}
+  return new Set(a)}
+let rtTimer=null,rtData=null,rtBusy=false;
+function markSolved(id){const s=solvedSet();if(!s.has(id)){s.add(id);LS.set('lt.solved',[...s])}clearTimeout(rtTimer);rtTimer=setTimeout(()=>ratingPush(false),1500)}
+function rtNote(txt,bad){const el=$('#rtStatus');if(el){el.textContent=txt||'';el.classList.toggle('bad',!!bad)}}
+async function ratingPush(manual){const name=LS.get('lt.name','');if(!RATING_URL||!name)return;const n=solvedSet().size;
+  if(!manual&&LS.get('lt.pushed',-1)===n)return;
+  try{const r=await (await fetch(RATING_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({id:rtUid,name,solved:n})})).json();
+    if(!r.ok)throw new Error(r.error||'error');LS.set('lt.pushed',n);if(screen==='home')ratingLoad(true)}
+  catch(e){if(manual)rtNote(t('lbFail'),true)}}
+async function ratingLoad(force){if(!RATING_URL||rtBusy)return;if(rtData&&!force){renderRating();return}rtBusy=true;rtNote(t('lbLoading'));
+  try{const r=await (await fetch(RATING_URL+'?id='+rtUid)).json();if(!r.ok)throw new Error('bad');rtData=r;rtNote('')}catch(e){rtNote(t('lbFail'),true)}
+  rtBusy=false;renderRating()}
+function renderRating(){if(!RATING_URL)return;const name=LS.get('lt.name',''),n=solvedSet().size,inp=$('#rtName');
+  if(document.activeElement!==inp)inp.value=name;$('#rtLeave').hidden=!name;
+  const me=rtData&&rtData.me;
+  const mine=name?t('lbMine',esc(name),n,me?me.rank:null):t('lbNoName',n);
+  const rows=rtData&&rtData.top.length?`<table><thead><tr><th class="n">#</th><th>${t('lbColName')}</th><th class="n">${t('lbColSolved')}</th></tr></thead><tbody>${rtData.top.map((r,i)=>`<tr class="${r.me?'me':''}"><td class="n">${i+1}</td><td>${esc(r.name)}</td><td class="n">${r.solved}</td></tr>`).join('')}</tbody></table>`
+    :rtData?`<p class="note">${t('lbEmpty')}</p>`:'';
+  $('#rtTable').innerHTML=`<p class="note" style="margin:0 0 4px">${mine}</p>${rows}`}
+$('#rtSave').addEventListener('click',()=>{const v=$('#rtName').value.replace(/\s+/g,' ').trim().slice(0,40);if(!v){rtNote(t('lbNeedName'),true);return}LS.set('lt.name',v);renderRating();ratingPush(true)});
+$('#rtName').addEventListener('keydown',e=>{if(e.key==='Enter')$('#rtSave').click()});
+$('#rtReload').addEventListener('click',()=>ratingLoad(true));
+$('#rtLeave').addEventListener('click',async()=>{if(!confirm(t('lbLeaveQ')))return;
+  try{await fetch(RATING_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({id:rtUid,remove:true})})}catch(e){}
+  LS.set('lt.name','');LS.set('lt.pushed',-1);ratingLoad(true)});
 /* ---------- feedback via giscus (https://giscus.app): one discussion thread for the whole site ---------- */
 const GISCUS={repo:'Ramazan-ryu/RHCSA-web-env-1.2',repoId:'R_kgDOWGph3Q',category:'Announcements',categoryId:'DIC_kwDOWGph3c4DNLpm',term:'Отзывы и пожелания · Feedback'};
 const gLang=()=>({ru:'ru',en:'en',tr:'tr',de:'de',az:'tr'})[lang]||'en';   // giscus has no Azerbaijani
@@ -23397,7 +23451,7 @@ function loadGiscus(){const box=$('#fbBox');if(!GISCUS.categoryId||box.childElem
 $('#fbShow').hidden=!GISCUS.categoryId;$('#fbShow').addEventListener('click',loadGiscus);
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(theme==='auto')gSet({theme:gTheme()})});
 if(LS.get('lt.fb',0))loadGiscus();   // opened once before: show it again
-function setLang(l){if(!STR[l])return;lang=l;LS.set('lt.lang',l);langSel.value=l;applyStatic();gSet({lang:gLang()});renderTheme();renderTop();renderList();renderCard();renderSessionBar();if(screen==='home')renderHome();if(screen==='results')renderResults();if(!imp.hidden)updParse();}
+function setLang(l){if(!STR[l])return;lang=l;LS.set('lt.lang',l);langSel.value=l;applyStatic();gSet({lang:gLang()});renderRating();renderTheme();renderTop();renderList();renderCard();renderSessionBar();if(screen==='home')renderHome();if(screen==='results')renderResults();if(!imp.hidden)updParse();}
 langSel.value=lang;langSel.addEventListener('change',e=>setLang(e.target.value));
 applyStatic();renderTheme();
 
@@ -23405,7 +23459,7 @@ applyStatic();renderTheme();
 const VARS=['A','B','C','D','E','F'];
 let homeCfg={variant:'mix',examMode:false,shuffle:true,showHelp:true,timed:true,durationMin:150};
 function setScreen(s){screen=s;
-  $('#homeScreen').hidden=s!=='home';$('#feedback').hidden=s!=='home';$('#attemptScreen').hidden=s!=='attempt';$('#resultsScreen').hidden=s!=='results';
+  $('#homeScreen').hidden=s!=='home';$('#feedback').hidden=s!=='home';$('#rating').hidden=s!=='home'||!RATING_URL;if(s==='home')ratingLoad();$('#attemptScreen').hidden=s!=='attempt';$('#resultsScreen').hidden=s!=='results';
   document.body.dataset.screen=s;document.body.dataset.kind=inVariant()?'variant':'free';
   $('#btnHome').style.visibility=s==='home'?'hidden':'visible';
   $('#sessBar').hidden=!(s==='attempt'&&inVariant());syncStudyFilters();}
