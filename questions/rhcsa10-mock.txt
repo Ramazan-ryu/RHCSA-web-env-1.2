@@ -302,7 +302,8 @@ SETUP: parted -s /dev/vdb mklabel gpt
 parted -s /dev/vdb mkpart primary 1MiB 1GiB
 pvcreate /dev/vdb1
 vgcreate vgdata /dev/vdb1
-SOLUTION: parted -s /dev/vdc mkpart primary 1MiB 2GiB
+SOLUTION: parted -s /dev/vdc mklabel gpt
+parted -s /dev/vdc mkpart primary 1MiB 2GiB
 parted -s /dev/vdc mkpart primary 2GiB 4GiB
 pvcreate /dev/vdc1
 vgextend vgdata /dev/vdc1
@@ -368,8 +369,7 @@ EXPLANATION: -size +30k -size -50k selects files larger than 30k and smaller tha
 
 Question 37 of 40
 RHCSA 10 — Firewall-management script. Write /root/fw_managament.sh that takes one argument: "start" runs systemctl start firewalld; "stop" prints "Firewall cannot be stopped. You are in an exam."; anything else prints "Invalid argument. Use start or stop".
-SOLUTION: cat writes a script with a case statement on $1 (start | stop | *), made executable with chmod +x.
-echo '#!/bin/bash' > /root/fw_managament.sh
+SOLUTION: echo '#!/bin/bash' > /root/fw_managament.sh
 echo 'case "$1" in' >> /root/fw_managament.sh
 echo '  start) systemctl start firewalld ;;' >> /root/fw_managament.sh
 echo '  stop) echo "Firewall cannot be stopped. You are in an exam." ;;' >> /root/fw_managament.sh

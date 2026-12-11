@@ -1,4 +1,4 @@
-Question 1 of 21
+Question 1 of 24
 Basic networking. Configure the primary connection "System eth0" with a static IPv4 setup and set the static hostname. Host name: station3.ingress.local; IP address: 172.24.12.11/24; gateway: 172.24.12.1; DNS: 172.24.12.1.
 SOLUTION: hostnamectl set-hostname station3.ingress.local
 nmcli con mod "System eth0" ipv4.method manual ipv4.addresses 172.24.12.11/24 ipv4.gateway 172.24.12.1 ipv4.dns 172.24.12.1
@@ -10,7 +10,7 @@ HINT: hostnamectl set-hostname NAME, then nmcli con mod "System eth0" ipv4.metho
 LEVEL: med
 TIME: 10
 
-Question 2 of 21
+Question 2 of 24
 Deploy & maintain. Configure the BaseOS and AppStream DNF repositories. BaseOS: https://repo.sinam.az/BaseOS ; AppStream: https://repo.sinam.az/AppStream ; GPG key: https://repo.sinam.az/RPM-GPG-KEY-redhat-release. Both repositories must be enabled with GPG signature checking turned on using that key.
 SOLUTION: echo "[BaseOS]" > /etc/yum.repos.d/sinam.repo
 echo "name=BaseOS" >> /etc/yum.repos.d/sinam.repo
@@ -31,7 +31,7 @@ HINT: Create one .repo file with two sections. Each needs baseurl=, enabled=1, g
 LEVEL: med
 TIME: 10
 
-Question 3 of 21
+Question 3 of 24
 File systems. Copy /etc/bashrc to /tmp/bashrc, then set ownership and ACLs: owner root, group sys_admins; user marc has read+write via ACL; group testers has read-only via ACL.
 SETUP: useradd marc
 groupadd testers
@@ -48,7 +48,7 @@ HINT: chown root:sys_admins; setfacl -m u:marc:rw FILE; setfacl -m g:testers:r F
 LEVEL: med
 TIME: 8
 
-Question 4 of 21
+Question 4 of 24
 Deploy & maintain. Set up a cron job for user marc that uses logger to log the message "Mock Exam with Ingress Academy" every 2 minutes.
 SETUP: useradd marc
 SOLUTION: crontab -e -u marc
@@ -60,7 +60,7 @@ HINT: crontab -e -u marc, then a line: */2 * * * * /usr/bin/logger "message".
 LEVEL: med
 TIME: 7
 
-Question 5 of 21
+Question 5 of 24
 Deploy & maintain. A web server is already configured to serve content from /content/website on port 89, but it is not reachable. Make it reachable using the existing configuration.
 SETUP: dnf config-manager --add-repo http://repo.sinam.az/BaseOS
 dnf install -y httpd
@@ -78,7 +78,7 @@ HINT: Start+enable httpd, open 89/tcp permanently and reload, then label the por
 LEVEL: hard
 TIME: 12
 
-Question 6 of 21
+Question 6 of 24
 Essential tools. Find every line containing the string "checking" in /usr/share/ingress/rhcsa-mock-exam and write those lines, in their original order, to /root/lines.txt.
 SETUP: mkdir -p /usr/share/ingress
 echo "start up" > /usr/share/ingress/rhcsa-mock-exam
@@ -94,7 +94,7 @@ HINT: grep checking FILE > /root/lines.txt.
 LEVEL: easy
 TIME: 5
 
-Question 7 of 21
+Question 7 of 24
 Essential tools. Configure things so that when user nico runs the command "rhcsa" it prints the message "Learn with Ingress Academy".
 SETUP: useradd nico
 SOLUTION: echo 'alias rhcsa="echo Learn with Ingress Academy"' >> /home/nico/.bashrc
@@ -105,7 +105,7 @@ HINT: Append an alias line to /home/nico/.bashrc: alias rhcsa="echo Learn with I
 LEVEL: med
 TIME: 6
 
-Question 8 of 21
+Question 8 of 24
 Essential tools. Create an executable script /root/scripts/count.sh that counts all files ending in .log anywhere under /var/log and writes the total to /tmp/log_files.txt. Then run it.
 SOLUTION: mkdir -p /root/scripts
 echo '#!/bin/bash' > /root/scripts/count.sh
@@ -119,7 +119,7 @@ HINT: Write the shebang and the find|wc -l line, chmod 0755 the script, then run
 LEVEL: med
 TIME: 8
 
-Question 9 of 21
+Question 9 of 24
 Users & groups. Create user valtery with UID 9001, comment "rhcsa-user", shell /bin/sh and home directory /rhome/valtery, password "ingress123". Create group temp_dev and make it a supplementary group of valtery. Set the maximum password age to 10 days, and set the account to expire on 2026-12-31.
 SOLUTION: groupadd temp_dev
 useradd -u 9001 -c "rhcsa-user" -s /bin/sh -d /rhome/valtery -G temp_dev -e 2026-12-31 valtery
@@ -133,7 +133,7 @@ HINT: useradd -u 9001 -c "rhcsa-user" -s /bin/sh -d /rhome/valtery -G temp_dev -
 LEVEL: med
 TIME: 10
 
-Question 10 of 21
+Question 10 of 24
 Deploy & maintain. Configure the system to synchronize its time from the server time.sinam.az only.
 SOLUTION: echo "server time.sinam.az iburst" >> /etc/chrony.conf
 systemctl enable --now chronyd
@@ -145,7 +145,7 @@ HINT: Add "server time.sinam.az iburst" to /etc/chrony.conf, comment out other p
 LEVEL: easy
 TIME: 6
 
-Question 11 of 21
+Question 11 of 24
 Essential tools. Find all files with the setuid permission whose size is greater than 20 KB and less than 80 KB, and copy them into /tmp.
 SOLUTION: find / -perm -4000 -type f -size +20k -size -80k -exec cp -p {} /tmp/ \; 2>/dev/null
 ls -l /tmp
@@ -154,7 +154,7 @@ HINT: find / -perm -4000 -type f -size +20k -size -80k -exec cp -p {} /tmp/ \;
 LEVEL: hard
 TIME: 8
 
-Question 12 of 21
+Question 12 of 24
 File systems. Make ldapuser2's home directory available over NFS with autofs: the export nfs.sinam.az:/shared/home/ldapuser2 must mount on demand at /nfshome/ldapuser2 and be writable by the user. (nfs.sinam.az is 92.39.81.132.)
 SOLUTION: echo "92.39.81.132 nfs.sinam.az" >> /etc/hosts
 mkdir -p /etc/auto.master.d
@@ -167,7 +167,7 @@ HINT: Master entry "/nfshome /etc/auto.nfshome"; map entry "ldapuser2 -rw,sync n
 LEVEL: hard
 TIME: 12
 
-Question 13 of 21
+Question 13 of 24
 Essential tools. Create a bzip2-compressed tar archive of /var/log named /opt/mock.tar.bz2, then verify its contents.
 SOLUTION: tar -cjf /opt/mock.tar.bz2 /var/log
 tar -tjf /opt/mock.tar.bz2
@@ -177,7 +177,7 @@ HINT: tar -cjf /opt/mock.tar.bz2 /var/log, then tar -tjf to list it.
 LEVEL: easy
 TIME: 5
 
-Question 14 of 21
+Question 14 of 24
 Users & groups. Set defaults for new users: default password validity of 14 days, first UID for new users 8500, and a minimum password length of 16.
 SOLUTION: # Edit in place (recommended): vim /etc/login.defs  ->  PASS_MAX_DAYS 14  and  UID_MIN 8500
 #                              vim /etc/security/pwquality.conf  ->  minlen = 16  (remove the leading #)
@@ -193,7 +193,7 @@ HINT: Set PASS_MAX_DAYS and UID_MIN in /etc/login.defs; set minlen=16 in /etc/se
 LEVEL: med
 TIME: 8
 
-Question 15 of 21
+Question 15 of 24
 Deploy & maintain. Configure a recurring job with a systemd timer. The script /usr/local/bin/lookup must search for files under /var/log/lookup_ex200/ and save the found paths to /root/lookup_output/lookup_ex200.txt and be executable. A service unit lookup.service must run the script, and a timer unit lookup.timer must trigger it every 2 minutes; enable and start the timer.
 SOLUTION: # Template to copy from: systemctl cat logrotate.timer   (man systemd.timer)
 mkdir -p /root/lookup_output
@@ -222,7 +222,7 @@ HINT: Make the script executable; write lookup.service (ExecStart) and lookup.ti
 LEVEL: hard
 TIME: 12
 
-Question 16 of 21
+Question 16 of 24
 Security. Give user andrea sudo privileges to administer the system without being prompted for a password.
 SETUP: useradd andrea
 SOLUTION: # With visudo (checks the syntax): visudo -f /etc/sudoers.d/andrea  and add the line:
@@ -238,7 +238,7 @@ HINT: visudo -f /etc/sudoers.d/andrea, then: andrea ALL=(ALL) NOPASSWD: ALL
 LEVEL: easy
 TIME: 5
 
-Question 17 of 21
+Question 17 of 24
 Operate running systems. The root password is unknown. Reset it to "ingressmock" from the boot loader.
 SOLUTION: # At the GRUB menu, press e, append rd.break to the linux line, then Ctrl-x
 mount -o remount,rw /sysroot
@@ -252,7 +252,7 @@ HINT: rd.break at GRUB, then mount -o remount,rw /sysroot; chroot /sysroot; pass
 LEVEL: hard
 TIME: 10
 
-Question 18 of 21
+Question 18 of 24
 Deploy & maintain. Configure Flatpak for user marc only: add the Flathub repository (from https://flathub.org/repo/flathub.flatpakrepo) named flatexam for that user, then install the Flatseal application from flatexam, all for user marc.
 SETUP: useradd marc
 SOLUTION: su - marc
@@ -266,7 +266,7 @@ HINT: As marc: flatpak --user remote-add --if-not-exists flatexam URL; flatpak -
 LEVEL: med
 TIME: 8
 
-Question 19 of 21
+Question 19 of 24
 Local storage. Add an 800 MiB swap area on the available disk /dev/vdb and make it activate automatically at every boot, without disturbing the existing swap.
 SOLUTION: parted -s /dev/vdb mklabel gpt
 parted -s /dev/vdb mkpart primary 1MiB 801MiB
@@ -282,7 +282,7 @@ HINT: parted to make an ~800 MiB partition, mkswap, add an fstab line (none swap
 LEVEL: med
 TIME: 10
 
-Question 20 of 21
+Question 20 of 24
 Local storage. On the available disk /dev/vdc create a volume group named "development" with a physical-extent size of 32 MiB. From it create a logical volume named "engineering" of 20 extents, format it ext3 and mount it persistently at /mnt/engineering.
 SOLUTION: parted -s /dev/vdc mklabel gpt
 parted -s /dev/vdc mkpart primary 1MiB 1025MiB
@@ -299,13 +299,64 @@ HINT: vgcreate -s 32M development DEV; lvcreate -l 20 -n engineering development
 LEVEL: hard
 TIME: 12
 
-Question 21 of 21
-Operate running systems. Find the tuned profile recommended for this system and set it as the active (default) profile.
-SOLUTION: tuned-adm active
+Question 21 of 24
+Operate running systems. The tuned service is installed but uses a profile that does not fit this machine. Find the profile tuned recommends for this system, make it the active profile, and make sure tuned runs now and at every boot.
+SETUP: dnf config-manager --add-repo https://repo.sinam.az/BaseOS
+dnf install -y tuned
+systemctl enable --now tuned
+tuned-adm profile powersave
+systemctl disable --now tuned
+SOLUTION: systemctl enable --now tuned
+tuned-adm active
 tuned-adm recommend
 tuned-adm profile virtual-guest
 tuned-adm active
-EXPLANATION: tuned-adm recommend prints the profile tuned suggests for the hardware (on a virtual machine this is usually virtual-guest); tuned-adm profile NAME activates it as the default. Note: tuned state is not modelled by the simulator, so this task is self-check — use the profile that tuned-adm recommend reports on your system.
-HINT: tuned-adm recommend to see the suggestion, then tuned-adm profile <name> to set it.
+CHECK: tuned virtual-guest; enabled tuned; active tuned
+EXPLANATION: tuned-adm recommend prints the profile tuned suggests for the hardware (virtual-guest on a VM); tuned-adm profile NAME activates it and stores it in /etc/tuned/active_profile, so it survives a reboot. tuned-adm needs the daemon: start and enable it with systemctl enable --now tuned.
+HINT: systemctl enable --now tuned; tuned-adm recommend; tuned-adm profile <name>; check with tuned-adm active.
 LEVEL: easy
 TIME: 5
+
+Question 22 of 24
+Operate running systems. A runaway process is using almost all CPU time on this server. Identify it and terminate it. A long-running sleep process must keep running, but at a lower priority: change its niceness to 12.
+SETUP: yes > /dev/null &
+sleep 9000 &
+SOLUTION: ps aux --sort=-%cpu | head -5
+top -b -n 1 | head -12
+pkill -x yes
+pgrep -l sleep
+renice -n 12 -p $(pgrep -x sleep)
+ps -o pid,ni,comm -C sleep
+CHECK: noproc yes; proc sleep; nice sleep 12
+EXPLANATION: ps aux --sort=-%cpu (or top, sorted by %CPU) shows the CPU hog first. kill PID sends SIGTERM (kill -9 PID if it ignores it); pkill/killall match by name. renice -n N -p PID changes the niceness of a running process (19 = lowest priority, -20 = highest; only root may lower it). To start a command with a niceness use nice -n N COMMAND.
+HINT: ps aux --sort=-%cpu | head or top; kill PID or pkill NAME; renice -n 12 -p PID.
+LEVEL: med
+TIME: 7
+
+Question 23 of 24
+Operate running systems. Enable IPv4 packet forwarding persistently (it must also be on right now), and add the kernel argument audit=1 to every boot entry. Both settings must survive a reboot.
+SOLUTION: sysctl net.ipv4.ip_forward
+echo "net.ipv4.ip_forward = 1" > /etc/sysctl.d/90-forward.conf
+sysctl -p /etc/sysctl.d/90-forward.conf
+grubby --update-kernel=ALL --args="audit=1"
+grubby --info=ALL | grep args
+CHECK: sysctl net.ipv4.ip_forward 1; cmdline audit=1
+EXPLANATION: sysctl -w changes a kernel parameter only until the next boot; a file in /etc/sysctl.d/*.conf makes it persistent and sysctl -p FILE (or sysctl --system) loads it now. grubby --update-kernel=ALL --args="..." adds kernel arguments to every BLS boot entry; they take effect after a reboot (cat /proc/cmdline shows the running ones).
+HINT: echo "net.ipv4.ip_forward = 1" > /etc/sysctl.d/90-forward.conf; sysctl -p FILE; grubby --update-kernel=ALL --args="audit=1".
+LEVEL: med
+TIME: 7
+
+Question 24 of 24
+Deploy & maintain. Make the systemd journal persistent so logs are kept across reboots, and set the system time zone to Asia/Baku.
+SOLUTION: mkdir -p /var/log/journal
+mkdir -p /etc/systemd/journald.conf.d
+printf '[Journal]\nStorage=persistent\n' > /etc/systemd/journald.conf.d/persistent.conf
+systemctl restart systemd-journald
+ls /var/log/journal
+timedatectl set-timezone Asia/Baku
+timedatectl
+CHECK: dir /var/log/journal; timezone Asia/Baku
+EXPLANATION: With Storage=persistent (or the default Storage=auto plus an existing /var/log/journal directory) journald writes to /var/log/journal instead of the volatile /run/log/journal. On RHEL 10 the defaults are in /usr/lib/systemd/journald.conf; put your change in /etc/systemd/journald.conf (with a [Journal] line) or a drop-in under /etc/systemd/journald.conf.d/. Restart systemd-journald to apply. timedatectl list-timezones lists the valid names; timedatectl set-timezone NAME updates the /etc/localtime link.
+HINT: mkdir -p /var/log/journal; Storage=persistent in /etc/systemd/journald.conf; systemctl restart systemd-journald; timedatectl set-timezone Asia/Baku.
+LEVEL: easy
+TIME: 6

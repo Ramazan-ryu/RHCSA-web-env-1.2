@@ -13,6 +13,8 @@ TIME: 5
 
 Question 2 of 24
 Essential tools. Create the archive /root/backup.tar.gz of the directory /var/www, compressed with gzip.
+SETUP: mkdir -p /var/www/html /var/www/cgi-bin
+echo 'backup me' > /var/www/html/index.html
 SOLUTION: tar czf /root/backup.tar.gz /var/www
 tar tzf /root/backup.tar.gz
 CHECK: file /root/backup.tar.gz

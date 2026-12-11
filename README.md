@@ -62,10 +62,10 @@ The start screen offers two tracks and a set of session settings:
 
 1. **Choose a version** — **RHCSA 9** or **RHCSA 10** (two cards).
 2. **Choose a variant** — **🔀 Mixed**, **A, B, C, D or E** (RHCSA 10 also has **F**), or **Random**. Each
-   version has **5 full variants** — **27 tasks** each for RHCSA 9, **24–25 tasks** each for
+   version has **5 full variants** — **27 tasks** each for RHCSA 9, **24 tasks** each for
    RHCSA 10 — balanced across the objective groups of that version; they
    differ in the actual tasks and wording, not just order. RHCSA 10 additionally includes
-   **variant F**, a real-world mock exam of 21 tasks. Random avoids the variant you did last.
+   **variant F**, a real-world mock exam of 24 tasks. Random avoids the variant you did last.
    **Mixed** builds a new exam every time (see below).
 3. **Settings:**
    - **Study** (hints + model solutions available) or **Exam** (hints, solutions and per-check
@@ -97,7 +97,7 @@ That is 191 tasks for RHCSA 9 and 191 for RHCSA 10.
 
 A mix has the length and objective balance of a real variant: a full variant is picked as a
 template, and for every objective the same number of tasks is drawn at random from the pool.
-That gives **27 tasks for RHCSA 9** (always including 2 container tasks) and **24–25 for
+That gives **27 tasks for RHCSA 9** (always including 2 container tasks) and **24 for
 RHCSA 10**.
 
 - **Tasks taken from the extra files.** A task is used only if the trainer can check it
@@ -143,7 +143,7 @@ The start screen has the same table (in all five languages).
 | Troubleshooting SELinux denials (`/var/log/audit/audit.log`, `ausearch`, `sealert`) | ✔ 1 task per variant (httpd on a non-standard port, or a mislabelled web page) | contexts, ports and booleans |
 | systemd timers | cron and at | ✔ timers + cron and at |
 | set-GID directories for collaboration | ✔ | — (replaced by a permission-diagnosis task) |
-| Tasks per variant | 27 | 24–25 (F: 21) |
+| Tasks per variant | 27 | 24 (F included) |
 
 The RHCSA 10 column follows Red Hat's official objectives page; the RHCSA 9 column follows the
 previous (RHEL 9) objectives as published by third parties — see the note above.
@@ -258,7 +258,7 @@ JSON is supported too:
 | [`questions/rhcsa-ex200-current.txt`](questions/rhcsa-ex200-current.txt) | **24 tasks on the current EX200 exam objectives** (RHEL 10), across every topic: tools, operating the system, local storage and LVM, filesystems, deployment, networking, users and groups, security. All auto-graded. **Loaded by default.** |
 | [`questions/rhcsa-exam-111.txt`](questions/rhcsa-exam-111.txt) | **A full bank of 111 tasks** with model solutions (from the hands-on exam). Auto-graded where the simulator supports it (31 tasks); the rest show the solution and are marked by hand. Loaded via "Load questions". |
 | **RHEL 9 group** — `rhcsa9-exam-`[`A`](questions/rhcsa9-exam-A.txt) [`B`](questions/rhcsa9-exam-B.txt) [`C`](questions/rhcsa9-exam-C.txt) [`D`](questions/rhcsa9-exam-D.txt) [`E`](questions/rhcsa9-exam-E.txt) | **5 full-exam variants of 27 tasks each** for RHEL 9 candidates. All 10 shared objectives in objective order plus the RHEL 9 items: a swap task on an **MBR** disk, an **SELinux troubleshooting** task (httpd on port 82 / 8999 / 85, or a mislabelled page) and **two container tasks** (build an image from a Containerfile; a rootless service container with systemd and linger — Quadlet in variant E). Per-task difficulty/time/hint. No Flatpak. All 27 auto-graded. **Built into the exam-practice mode** (also loadable as files). |
-| **RHEL 10 group** — `rhcsa10-exam-`[`A`](questions/rhcsa10-exam-A.txt) [`B`](questions/rhcsa10-exam-B.txt) [`C`](questions/rhcsa10-exam-C.txt) [`D`](questions/rhcsa10-exam-D.txt) [`E`](questions/rhcsa10-exam-E.txt) [`F`](questions/rhcsa10-exam-F.txt) | **Variants A–E: 5 full-exam variants of 24–25 tasks each** for RHEL 10 candidates — all 10 objectives, plus RHEL 10 tasks (Flatpak and a systemd timer in every variant; A has a permission-diagnosis task instead of set-GID); the two self-check tasks per variant are marked by hand, the other 22–23 auto-graded. **Variant F is a real-world mock exam of 21 tasks** (hostname/static IP, repos, ACLs, cron, web on a non-standard port, LVM, swap, autofs, systemd timer, sudo and more): **17 tasks auto-graded (58 checks), 4 self-check** (boot-time root-password reset, Flatpak, tuned, and the setuid-by-size `find`). **Built into the exam-practice mode.** |
+| **RHEL 10 group** — `rhcsa10-exam-`[`A`](questions/rhcsa10-exam-A.txt) [`B`](questions/rhcsa10-exam-B.txt) [`C`](questions/rhcsa10-exam-C.txt) [`D`](questions/rhcsa10-exam-D.txt) [`E`](questions/rhcsa10-exam-E.txt) [`F`](questions/rhcsa10-exam-F.txt) | **Variants A–E: 5 full-exam variants of 24 tasks each** for RHEL 10 candidates — all 10 objectives, plus RHEL 10 tasks (Flatpak and a systemd timer in every variant; A has a permission-diagnosis task instead of set-GID); the two self-check tasks per variant are marked by hand, the other 22–23 auto-graded. **Variant F is a real-world mock exam of 24 tasks** (hostname/static IP, repos, ACLs, cron, web on a non-standard port, LVM, swap, autofs, systemd timer, sudo and more): **17 tasks auto-graded (58 checks), 4 self-check** (boot-time root-password reset, Flatpak, tuned, and the setuid-by-size `find`). **Built into the exam-practice mode.** |
 | [`questions/rhcsa-objectives-24.txt`](questions/rhcsa-objectives-24.txt) | **24 tasks, one to three per each of the 10 official RHCSA objective categories** (tools, software, scripts, operating the system, local storage, filesystems, deployment, networking, users/groups, security). 23 auto-graded, 1 (Flatpak) marked by hand. Loaded via "Load questions". |
 | [`questions/rhcsa10-mock.txt`](questions/rhcsa10-mock.txt) | **40 tasks from a recent RHCSA 10 mock exam** (networking/hostname, DNF repositories, SELinux port, users and groups, cron, chrony, grep/find, tar, umask, sudo, ACL, links, swap, LVM, at, systemd timer). 38 auto-graded, 2 marked by hand. Loaded via "Load questions". |
 | [`questions/rhcsa-sample-30.txt`](questions/rhcsa-sample-30.txt) | The earlier 30-task demo set. |
@@ -271,8 +271,8 @@ index.html                            ← the whole app: UI, shell emulator, par
 questions/rhcsa-ex200-current.txt     ← default free-study set (24 tasks, current objectives)
 questions/rhcsa-exam-111.txt          ← full bank of 111 tasks
 questions/rhcsa9-exam-{A,B,C,D,E}.txt  ← RHEL 9 group: 5 variants of 27 tasks
-questions/rhcsa10-exam-{A,B,C,D,E}.txt ← RHEL 10 group: 5 variants of 24–25 tasks
-questions/rhcsa10-exam-F.txt           ← RHEL 10 real-world mock exam (21 tasks)
+questions/rhcsa10-exam-{A,B,C,D,E}.txt ← RHEL 10 group: 5 variants of 24 tasks
+questions/rhcsa10-exam-F.txt           ← RHEL 10 real-world mock exam (24 tasks)
 questions/rhcsa-objectives-24.txt     ← 24 tasks across the 10 RHCSA objective categories
 questions/rhcsa10-mock.txt            ← RHCSA 10 mock exam (40 tasks)
 questions/rhcsa-sample-30.txt         ← earlier demo set
