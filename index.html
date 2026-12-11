@@ -119,6 +119,21 @@ body:not([data-screen=attempt]) .side{display:none}
 .review b{color:var(--red)}
 </style>
 <section id="homeScreen" hidden></section>
+<style>
+.home.fb{padding-top:0;margin-top:-60px}
+.fb a.btn{text-decoration:none;display:inline-flex;align-items:center}
+.fb .panel h3{margin-top:0}
+#fbBox{margin-top:14px}#fbBox:empty{display:none}
+.fb .note a{color:inherit}
+</style>
+<!-- Feedback: giscus (comments live in this repo's GitHub Discussions). Loaded only on request; kept outside #homeScreen so re-rendering the home screen does not reload it. -->
+<section id="feedback" hidden><div class="home fb"><div class="panel">
+  <h3 data-i18n="fbTitle"></h3>
+  <p class="note" style="margin-top:0" data-i18n="fbDesc"></p>
+  <div class="startrow"><button class="btn primary" id="fbShow" type="button" data-i18n="fbShow"></button>
+    <a class="btn ghost" id="fbLink" href="https://github.com/Ramazan-ryu/RHCSA-web-env-1.2/discussions" target="_blank" rel="noopener" data-i18n="fbLink"></a></div>
+  <div id="fbBox"></div>
+</div></div></section>
 
 <style>
 .wrap{display:grid;grid-template-columns:290px minmax(0,1fr);gap:20px;max-width:1440px;margin:0 auto;padding:20px max(3vw,14px) 40px}
@@ -313,7 +328,7 @@ ru:{
   helpSet:'Показывать подсказки и решения', helpSetSub:'Доступны в режиме обучения.',
   timerSet:'Таймер', timerSetSub:'Обратный отсчёт; по истечении попытка завершается.',
   durationSet:'Длительность', minutesWord:'мин', durationNote:'Настраиваемый учебный таймер. Red Hat не публикует длительность как цель; 180 мин — часто упоминаемая сторонними источниками, не официальная величина.',
-  startBtn:'Начать', backBtn:'Назад', historyTitle:'Недавние попытки', freeTitle:'Свободная практика', freeDesc:'Банк по умолчанию и импорт своих вопросов (пробник на 40, 111 заданий, по целям и др.) — без таймера и вариантов.', freeBtn:'Открыть',
+  startBtn:'Начать', backBtn:'Назад', historyTitle:'Недавние попытки', fbTitle:'💬 Отзывы, пожелания и мнения', fbDesc:'Напишите, что понравилось, чего не хватает, какую тему или вопрос добавить, или где тренажёр ошибся. Комментарии и реакции хранятся в GitHub Discussions этого проекта и видны всем; чтобы написать, войдите через GitHub.', fbShow:'Показать комментарии', fbLink:'Открыть на GitHub', freeTitle:'Свободная практика', freeDesc:'Банк по умолчанию и импорт своих вопросов (пробник на 40, 111 заданий, по целям и др.) — без таймера и вариантов.', freeBtn:'Открыть',
   homeTitle:'Тренажёр RHCSA — практика по вариантам', homeLead:'Выберите версию и вариант, решайте задания в эмуляторе терминала, а тренажёр проверит состояние системы. Терминал — симулятор, не виртуальная машина.',
   confirmExit:'Выйти из незавершённой попытки? Прогресс попытки сохранится.', confirmFinish:'Завершить попытку и посмотреть результаты?', bankEmpty:'Не удалось загрузить вариант.',
   chk:{
@@ -439,7 +454,7 @@ en:{
   helpSet:'Show hints and solutions', helpSetSub:'Available in study mode.',
   timerSet:'Timer', timerSetSub:'Counts down; the attempt finishes when it runs out.',
   durationSet:'Duration', minutesWord:'min', durationNote:'An adjustable study timer. Red Hat does not publish the exam length as an objective; 180 min is widely reported by third parties, not an official figure.',
-  startBtn:'Start', backBtn:'Back', historyTitle:'Recent attempts', freeTitle:'Free study', freeDesc:'The default bank plus your own imports (40-task mock, 111-task bank, by-objective set and more) — no timer, no variants.', freeBtn:'Open',
+  startBtn:'Start', backBtn:'Back', historyTitle:'Recent attempts', fbTitle:'💬 Feedback, ideas and opinions', fbDesc:'Tell us what you like, what is missing, which topic or task to add, or where the trainer got something wrong. Comments and reactions are stored in this project\'s GitHub Discussions and are public; sign in with GitHub to post.', fbShow:'Show comments', fbLink:'Open on GitHub', freeTitle:'Free study', freeDesc:'The default bank plus your own imports (40-task mock, 111-task bank, by-objective set and more) — no timer, no variants.', freeBtn:'Open',
   homeTitle:'RHCSA trainer — exam practice by variant', homeLead:'Pick a version and a variant, solve the tasks in the terminal emulator, and the trainer checks the system state. The terminal is a simulator, not a virtual machine.',
   confirmExit:'Leave the unfinished attempt? Its progress is saved.', confirmFinish:'Finish the attempt and see the results?', bankEmpty:'Could not load the variant.',
   chk:{
@@ -565,7 +580,7 @@ tr:{
   helpSet:'İpuçlarını ve çözümleri göster', helpSetSub:'Çalışma modunda kullanılabilir.',
   timerSet:'Zamanlayıcı', timerSetSub:'Geri sayar; bitince deneme sona erer.',
   durationSet:'Süre', minutesWord:'dk', durationNote:'Ayarlanabilir çalışma zamanlayıcısı. Red Hat sınav süresini bir hedef olarak yayımlamaz; 180 dk üçüncü taraflarca sık belirtilir, resmî bir değer değildir.',
-  startBtn:'Başla', backBtn:'Geri', historyTitle:'Son denemeler', freeTitle:'Serbest çalışma', freeDesc:'Varsayılan banka ve kendi içe aktarmalarınız (40 soruluk deneme, 111 görev, hedeflere göre set ve daha fazlası) — zamanlayıcı ve varyant yok.', freeBtn:'Aç',
+  startBtn:'Başla', backBtn:'Geri', historyTitle:'Son denemeler', fbTitle:'💬 Geri bildirim, öneriler ve görüşler', fbDesc:'Neyi beğendiğinizi, neyin eksik olduğunu, hangi konu veya görevin eklenmesini istediğinizi ya da eğitmenin nerede yanıldığını yazın. Yorumlar ve tepkiler bu projenin GitHub Discussions bölümünde saklanır ve herkese açıktır; yazmak için GitHub ile giriş yapın.', fbShow:'Yorumları göster', fbLink:'GitHub\'da aç', freeTitle:'Serbest çalışma', freeDesc:'Varsayılan banka ve kendi içe aktarmalarınız (40 soruluk deneme, 111 görev, hedeflere göre set ve daha fazlası) — zamanlayıcı ve varyant yok.', freeBtn:'Aç',
   homeTitle:'RHCSA alıştırma — varyantlara göre sınav pratiği', homeLead:'Bir sürüm ve varyant seçin, görevleri terminal emülatöründe çözün, tezgah sistem durumunu kontrol etsin. Terminal bir simülatördür, sanal makine değil.',
   confirmExit:'Yarım kalan denemeden çıkılsın mı? İlerleme kaydedilir.', confirmFinish:'Deneme bitirilip sonuçlar görülsün mü?', bankEmpty:'Varyant yüklenemedi.',
   chk:{
@@ -691,7 +706,7 @@ az:{
   helpSet:'İpucu və həlləri göstər', helpSetSub:'Öyrənmə rejimində mövcuddur.',
   timerSet:'Taymer', timerSetSub:'Geriyə sayır; bitəndə cəhd sona çatır.',
   durationSet:'Müddət', minutesWord:'dəq', durationNote:'Tənzimlənən təlim taymeri. Red Hat imtahan müddətini məqsəd kimi yayımlamır; 180 dəq üçüncü tərəflərcə tez-tez qeyd olunur, rəsmi rəqəm deyil.',
-  startBtn:'Başla', backBtn:'Geri', historyTitle:'Son cəhdlər', freeTitle:'Sərbəst çalışma', freeDesc:'Standart bank və öz idxallarınız (40 suallıq sınaq, 111 tapşırıq, məqsədlərə görə set və s.) — taymer və variant yoxdur.', freeBtn:'Aç',
+  startBtn:'Başla', backBtn:'Geri', historyTitle:'Son cəhdlər', fbTitle:'💬 Rəylər, təkliflər və fikirlər', fbDesc:'Nəyi bəyəndiyinizi, nəyin çatışmadığını, hansı mövzu və ya tapşırığın əlavə edilməsini, ya da təlimçinin harada səhv etdiyini yazın. Şərhlər və reaksiyalar bu layihənin GitHub Discussions bölməsində saxlanılır və hamıya açıqdır; yazmaq üçün GitHub ilə daxil olun.', fbShow:'Şərhləri göstər', fbLink:'GitHub-da aç', freeTitle:'Sərbəst çalışma', freeDesc:'Standart bank və öz idxallarınız (40 suallıq sınaq, 111 tapşırıq, məqsədlərə görə set və s.) — taymer və variant yoxdur.', freeBtn:'Aç',
   homeTitle:'RHCSA təlimçi — variantlara görə imtahan praktikası', homeLead:'Versiya və variant seçin, tapşırıqları terminal emulyatorunda həll edin, təlimçi sistem vəziyyətini yoxlasın. Terminal simulyatordur, virtual maşın deyil.',
   confirmExit:'Yarımçıq cəhddən çıxılsın? İrəliləyiş saxlanılır.', confirmFinish:'Cəhd bitirilib nəticələr göstərilsin?', bankEmpty:'Variant yüklənə bilmədi.',
   chk:{
@@ -817,7 +832,7 @@ de:{
   helpSet:'Tipps und Lösungen zeigen', helpSetSub:'Im Lernmodus verfügbar.',
   timerSet:'Timer', timerSetSub:'Zählt herunter; der Versuch endet, wenn er abläuft.',
   durationSet:'Dauer', minutesWord:'Min', durationNote:'Ein einstellbarer Lern-Timer. Red Hat veröffentlicht die Prüfungsdauer nicht als Lernziel; 180 Min werden von Dritten oft genannt, sind aber keine offizielle Angabe.',
-  startBtn:'Starten', backBtn:'Zurück', historyTitle:'Letzte Versuche', freeTitle:'Freies Lernen', freeDesc:'Die Standardsammlung plus eigene Importe (40-Aufgaben-Test, 111-Aufgaben-Bank, Satz nach Lernzielen und mehr) — ohne Timer, ohne Varianten.', freeBtn:'Öffnen',
+  startBtn:'Starten', backBtn:'Zurück', historyTitle:'Letzte Versuche', fbTitle:'💬 Feedback, Wünsche und Meinungen', fbDesc:'Schreiben Sie, was Ihnen gefällt, was fehlt, welches Thema oder welche Aufgabe dazukommen soll oder wo der Trainer falsch liegt. Kommentare und Reaktionen werden in den GitHub Discussions dieses Projekts gespeichert und sind öffentlich; zum Schreiben mit GitHub anmelden.', fbShow:'Kommentare anzeigen', fbLink:'Auf GitHub öffnen', freeTitle:'Freies Lernen', freeDesc:'Die Standardsammlung plus eigene Importe (40-Aufgaben-Test, 111-Aufgaben-Bank, Satz nach Lernzielen und mehr) — ohne Timer, ohne Varianten.', freeBtn:'Öffnen',
   homeTitle:'RHCSA-Trainer — Prüfungsübung nach Variante', homeLead:'Wählen Sie Version und Variante, lösen Sie die Aufgaben im Terminal-Emulator, und der Trainer prüft den Systemzustand. Das Terminal ist ein Simulator, keine virtuelle Maschine.',
   confirmExit:'Unfertigen Versuch verlassen? Der Fortschritt wird gespeichert.', confirmFinish:'Versuch beenden und Ergebnisse ansehen?', bankEmpty:'Variante konnte nicht geladen werden.',
   chk:{
@@ -23367,9 +23382,22 @@ function applyStatic(){
 /* theme: auto (follows the OS) → light → dark */
 let theme=LS.get('lt.theme','auto');if(!['auto','light','dark'].includes(theme))theme='auto';
 function renderTheme(){const k=theme==='light'?'Light':theme==='dark'?'Dark':'Auto',b=$('#btnTheme');if(theme==='auto')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=theme;
-  $('#themeTxt').textContent=t('theme'+k);b.title=t('theme'+k+'T');b.setAttribute('aria-label',t('theme'+k+'T'));b.querySelector('b').textContent=theme==='light'?'☀':theme==='dark'?'☾':'◐'}
+  $('#themeTxt').textContent=t('theme'+k);b.title=t('theme'+k+'T');b.setAttribute('aria-label',t('theme'+k+'T'));b.querySelector('b').textContent=theme==='light'?'☀':theme==='dark'?'☾':'◐';if(typeof gSet==='function')gSet({theme:gTheme()})}
 $('#btnTheme').addEventListener('click',()=>{theme=theme==='auto'?'light':theme==='light'?'dark':'auto';LS.set('lt.theme',theme);renderTheme()});
-function setLang(l){if(!STR[l])return;lang=l;LS.set('lt.lang',l);langSel.value=l;applyStatic();renderTheme();renderTop();renderList();renderCard();renderSessionBar();if(screen==='home')renderHome();if(screen==='results')renderResults();if(!imp.hidden)updParse();}
+/* ---------- feedback via giscus (https://giscus.app): one discussion thread for the whole site ---------- */
+const GISCUS={repo:'Ramazan-ryu/RHCSA-web-env-1.2',repoId:'R_kgDOWGph3Q',category:'Announcements',categoryId:'DIC_kwDOWGph3c4DNLpm',term:'Отзывы и пожелания · Feedback'};
+const gLang=()=>({ru:'ru',en:'en',tr:'tr',de:'de',az:'tr'})[lang]||'en';   // giscus has no Azerbaijani
+const gTheme=()=>(theme==='dark'||(theme==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches))?'dark':'light';
+function gSet(cfg){const f=document.querySelector('#fbBox iframe.giscus-frame');if(f)f.contentWindow.postMessage({giscus:{setConfig:cfg}},'https://giscus.app')}
+function loadGiscus(){const box=$('#fbBox');if(!GISCUS.categoryId||box.childElementCount)return;
+  const sc=document.createElement('script');sc.src='https://giscus.app/client.js';sc.async=true;sc.crossOrigin='anonymous';
+  Object.entries({repo:GISCUS.repo,'repo-id':GISCUS.repoId,category:GISCUS.category,'category-id':GISCUS.categoryId,mapping:'specific',term:GISCUS.term,strict:'0',
+    'reactions-enabled':'1','emit-metadata':'0','input-position':'top',theme:gTheme(),lang:gLang(),loading:'lazy'}).forEach(([k,v])=>sc.setAttribute('data-'+k,v));
+  box.append(sc);$('#fbShow').hidden=true;LS.set('lt.fb',1)}
+$('#fbShow').hidden=!GISCUS.categoryId;$('#fbShow').addEventListener('click',loadGiscus);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(theme==='auto')gSet({theme:gTheme()})});
+if(LS.get('lt.fb',0))loadGiscus();   // opened once before: show it again
+function setLang(l){if(!STR[l])return;lang=l;LS.set('lt.lang',l);langSel.value=l;applyStatic();gSet({lang:gLang()});renderTheme();renderTop();renderList();renderCard();renderSessionBar();if(screen==='home')renderHome();if(screen==='results')renderResults();if(!imp.hidden)updParse();}
 langSel.value=lang;langSel.addEventListener('change',e=>setLang(e.target.value));
 applyStatic();renderTheme();
 
@@ -23377,7 +23405,7 @@ applyStatic();renderTheme();
 const VARS=['A','B','C','D','E','F'];
 let homeCfg={variant:'mix',examMode:false,shuffle:true,showHelp:true,timed:true,durationMin:150};
 function setScreen(s){screen=s;
-  $('#homeScreen').hidden=s!=='home';$('#attemptScreen').hidden=s!=='attempt';$('#resultsScreen').hidden=s!=='results';
+  $('#homeScreen').hidden=s!=='home';$('#feedback').hidden=s!=='home';$('#attemptScreen').hidden=s!=='attempt';$('#resultsScreen').hidden=s!=='results';
   document.body.dataset.screen=s;document.body.dataset.kind=inVariant()?'variant':'free';
   $('#btnHome').style.visibility=s==='home'?'hidden':'visible';
   $('#sessBar').hidden=!(s==='attempt'&&inVariant());syncStudyFilters();}
